@@ -121,7 +121,7 @@ local function GetTalentMap()
                     if definitionInfo then
                         local spellName, spellIcon =
                             GetTraitSpellInfo(definitionInfo.overriddenSpellID or
-                                                  definitionInfo.spellID)
+                                definitionInfo.spellID)
                         local name = definitionInfo.overrideName
                         if not name or name == "" then name = spellName end
                         local icon = definitionInfo.overrideIcon or spellIcon
@@ -163,7 +163,7 @@ local function GetTalentMap()
         local tabName = ""
         if specializationInfo and specializationInfo.GetSpecializationInfo then
             local _, name = specializationInfo.GetSpecializationInfo(
-                                tab, false, false, nil, nil, activeTalentGroup)
+                tab, false, false, nil, nil, activeTalentGroup)
             tabName = name or ""
         elseif GetTalentTabInfo then
             tabName = GetTalentTabInfo(tab) or ""
@@ -189,7 +189,7 @@ local function GetTalentMap()
 
             if not name and GetTalentInfo then
                 local legacyName, legacyIcon, _, _, legacyRank,
-                    legacyMaxRank = GetTalentInfo(tab, index)
+                legacyMaxRank = GetTalentInfo(tab, index)
                 name = legacyName
                 icon = legacyIcon
                 rank = legacyRank
@@ -258,7 +258,7 @@ local function SetPanelOpen(open)
         local progress = math.min(elapsed / SLIDE_DURATION, 1)
         local eased = progress * progress * (3 - 2 * progress)
         SetPanelPosition(self, startOffset +
-                                 (targetOffset - startOffset) * eased)
+            (targetOffset - startOffset) * eased)
 
         if progress >= 1 then
             self:SetScript("OnUpdate", nil)
@@ -314,10 +314,10 @@ local function SelectTalentInTree(talent)
 end
 
 local function CreateRow(parent)
-    local row = CreateFrame("Button", nil, parent)
+    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     row:SetHeight(ROW_HEIGHT)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight",
-                            "ADD")
+        "ADD")
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(24, 24)
@@ -330,9 +330,8 @@ local function CreateRow(parent)
 
     row:SetScript("OnClick", function(self)
         if not self.talent or self.learned then return end
-        if not SelectTalentInTree(self.talent) then
-            CC:Print(L["Unable to select that talent in the talent tree."])
-        end
+        SelectTalentInTree(self.talent)
+        C_Timer.After(0, RefreshBuildRows)
     end)
 
     return row
@@ -385,6 +384,14 @@ RefreshBuildRows = function()
     panel.content:SetHeight(math.max(1, #steps * ROW_HEIGHT))
 
     for index, step in ipairs(steps) do
+        
+        local talent = step.talent
+        local learned = talent and step.rank <= talent.rank
+        local withinMaxRank = talent and step.rank <= talent.maxRank
+        local canClick = talent ~= nil and not learned and withinMaxRank
+
+        if not canClick then return end
+        
         local row = panel.rows[index]
         if not row then
             row = CreateRow(panel.content)
@@ -392,21 +399,32 @@ RefreshBuildRows = function()
         end
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 2,
-                     -((index - 1) * ROW_HEIGHT))
+            -((index - 1) * ROW_HEIGHT))
         row:SetWidth(math.max(1, panel.content:GetWidth() - 4))
 
-        local talent = step.talent
-        local learned = talent and step.rank <= talent.rank
-        local withinMaxRank = talent and step.rank <= talent.maxRank
+
         row.talent = talent
         row.learned = learned
         row.icon:SetTexture(talent and talent.icon or
-                                "Interface\\Icons\\INV_Misc_QuestionMark")
+            "Interface\\Icons\\INV_Misc_QuestionMark")
         row.icon:SetDesaturated(not talent or learned)
         row.text:SetText(step.name)
         row.text:SetTextColor(learned and 0.5 or 1, learned and 0.5 or 0.82,
-                              learned and 0.5 or 0)
-        row:SetEnabled(talent ~= nil and not learned and withinMaxRank)
+            learned and 0.5 or 0)
+
+        if not InCombatLockdown() then
+            local targetButton = (canClick and talent.nodeID and talentFrame and talentFrame.GetTalentButtonByNodeID)
+                and talentFrame:GetTalentButtonByNodeID(talent.nodeID) or nil
+
+            if targetButton then
+                row:SetAttribute("type", "click")
+                row:SetAttribute("clickbutton", targetButton)
+            else
+                row:SetAttribute("type", nil)
+                row:SetAttribute("clickbutton", nil)
+            end
+            row:SetEnabled(canClick)
+        end
         row:Show()
     end
 
@@ -424,14 +442,14 @@ local function InitializeTalentWindow()
 
     talentFrame.CalCoreBuildGuide = true
     tabButton = CreateFrame("Button", nil, talentFrame,
-                            "PanelTabButtonTemplate")
+        "PanelTabButtonTemplate")
     tabButton:SetID(0)
     tabButton:SetSize(34, 34)
     tabButton:SetText("")
     tabButton:SetScale(1.5)
     tabButton:SetPoint("TOPLEFT", talentFrame, "BOTTOMLEFT", 0, 0)
     tabButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square",
-                                  "ADD")
+        "ADD")
     tabButton.icon = tabButton:CreateTexture(nil, "ARTWORK")
     tabButton.icon:SetSize(32, 32)
     tabButton.icon:SetPoint("CENTER", tabButton, "CENTER", 0, -1)
@@ -441,7 +459,7 @@ local function InitializeTalentWindow()
     end)
 
     panel = CreateFrame("Frame", nil, talentFrame,
-                        "BasicFrameTemplateWithInset")
+        "BasicFrameTemplateWithInset")
     panel:SetWidth(PANEL_WIDTH)
     panel:SetFrameStrata("DIALOG")
     panel.TitleText:SetText(L["Talent Build Guide"])
@@ -457,7 +475,7 @@ local function InitializeTalentWindow()
     buildLabel:SetText(L["Build"])
 
     panel.dropdown = CreateFrame("Frame", nil, panel,
-                                 "UIDropDownMenuTemplate")
+        "UIDropDownMenuTemplate")
     panel.dropdown:SetPoint("TOPLEFT", buildLabel, "BOTTOMLEFT", -16, -2)
     UIDropDownMenu_SetWidth(panel.dropdown, PANEL_WIDTH - 56)
     UIDropDownMenu_Initialize(panel.dropdown, function(_, level)
@@ -478,7 +496,7 @@ local function InitializeTalentWindow()
     end)
 
     panel.scroll = CreateFrame("ScrollFrame", nil, panel,
-                               "UIPanelScrollFrameTemplate")
+        "UIPanelScrollFrameTemplate")
     panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -92)
     panel.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 12)
     panel.content = CreateFrame("Frame", nil, panel.scroll)
@@ -486,7 +504,7 @@ local function InitializeTalentWindow()
     panel.scroll:SetScrollChild(panel.content)
     panel.rows = {}
     panel.emptyText = panel.content:CreateFontString(nil, "OVERLAY",
-                                                      "GameFontHighlight")
+        "GameFontHighlight")
     panel.emptyText:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 8, -8)
     panel.emptyText:SetPoint("TOPRIGHT", panel.content, "TOPRIGHT", -8, -8)
     panel.emptyText:SetJustifyH("LEFT")
@@ -526,7 +544,7 @@ end
 local function OnTalentEvent()
     if not TLTM:IsEnabled() then return end
     InitializeTalentWindow()
-    if panel then RefreshBuildRows() end
+    if panel then C_Timer.After(0, RefreshBuildRows) end
 end
 
 function TLTM:OnEnable()
@@ -534,6 +552,9 @@ function TLTM:OnEnable()
     eventFrame:RegisterEvent("PLAYER_LOGIN")
     eventFrame:RegisterEvent("PLAYER_TALENT_UPDATE")
     eventFrame:RegisterEvent("PLAYER_LEVEL_UP")
+    eventFrame:RegisterEvent("TRAIT_NODE_CHANGED")
+    eventFrame:RegisterEvent("TRAIT_CONFIG_UPDATED")
+    eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
     eventFrame:SetScript("OnEvent", OnTalentEvent)
     InitializeTalentWindow()
     if tabButton then tabButton:Show() end
