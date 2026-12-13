@@ -13,7 +13,7 @@ StaticPopupDialogs["CALCORE_TRAINER_ADDMEMO"] = {
         CC:AddMemo(CC.blizzUI.spells[1])
     end,
     OnCancel = function(self, data, reason)
-        if reason == "clicked" then print("User clicked No!") end
+        if reason == "clicked" then return end
     end,
     timeout = 0,
     whileDead = true,
@@ -43,7 +43,7 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
             end
         end
 
-        print(L["Purchased "] .. tostring(#data.spellData) .. L[" spell(s) for "] .. tostring(data.totalCost) .. L[" copper!"])
+        StaticPopup_Show("CALCORE_INFO_DIALOG", L["Purchased "] .. tostring(#data.spellData) .. L[" spell(s) for "] .. tostring(data.totalCost) .. L[" copper!"])
         -- Run your addon's purchase logic here
     end,
     timeout = 0,
@@ -530,9 +530,8 @@ local function OnZoneChanged(self, event, ...)
 end
 
 local function OnLevelChanged(self, event, ...)
-    local _, _, newLevel = ...
+    local level = ...
 
-    local level = tonumber(newLevel) or UnitLevel("player")
     if CC:IsEven(level) then StaticPopup_Show("CALCORE_TRAINER_ADDMEMO") end
 end
 
