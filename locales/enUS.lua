@@ -25,11 +25,10 @@ L["' is complete"] = true
 L["CalCore: No matching trainer for "] = true
 L[" in this city."] = true
 L["You do not have enough money."] = true
-L["Purchased "] = true
-L[" spell(s) for "] = true
-L[" copper!"] = true
+L["You bought %s available spells for:"] = true
 L["Buy all %s available spells?"] = true
 L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"] = true
+L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."] = true
 
 --Minimap Config
 L["Minimap"] = true

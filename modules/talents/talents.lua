@@ -316,6 +316,7 @@ end
 local function CreateRow(parent)
     local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     row:SetHeight(ROW_HEIGHT)
+    row:RegisterForClicks("LeftButtonUp")
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight",
         "ADD")
 
@@ -330,8 +331,20 @@ local function CreateRow(parent)
 
     row:SetScript("OnClick", function(self)
         if not self.talent or self.learned then return end
+
+        local button = self.talent.nodeID and talentFrame and
+            talentFrame.GetTalentButtonByNodeID and
+            talentFrame:GetTalentButtonByNodeID(self.talent.nodeID)
+
+        if button then
+            if not button.CanPurchaseRank or button:CanPurchaseRank() then
+                button:Click("LeftButton", false)
+            end
         SelectTalentInTree(self.talent)
         C_Timer.After(0, RefreshBuildRows)
+        elseif not SelectTalentInTree(self.talent) then
+            CC:Print(L["Unable to select that talent in the talent tree."])
+        end
     end)
 
     return row
@@ -384,14 +397,6 @@ RefreshBuildRows = function()
     panel.content:SetHeight(math.max(1, #steps * ROW_HEIGHT))
 
     for index, step in ipairs(steps) do
-        
-        local talent = step.talent
-        local learned = talent and step.rank <= talent.rank
-        local withinMaxRank = talent and step.rank <= talent.maxRank
-        local canClick = talent ~= nil and not learned and withinMaxRank
-
-        if not canClick then return end
-        
         local row = panel.rows[index]
         if not row then
             row = CreateRow(panel.content)
@@ -402,6 +407,10 @@ RefreshBuildRows = function()
             -((index - 1) * ROW_HEIGHT))
         row:SetWidth(math.max(1, panel.content:GetWidth() - 4))
 
+        local talent = step.talent
+        local learned = talent and step.rank <= talent.rank
+        local withinMaxRank = talent and step.rank <= talent.maxRank
+        local canClick = talent ~= nil and not learned and withinMaxRank
 
         row.talent = talent
         row.learned = learned
@@ -418,10 +427,14 @@ RefreshBuildRows = function()
 
             if targetButton then
                 row:SetAttribute("type", "click")
+                row:SetAttribute("type1", "click")
                 row:SetAttribute("clickbutton", targetButton)
+                row:SetAttribute("clickbutton1", targetButton)
             else
                 row:SetAttribute("type", nil)
+                row:SetAttribute("type1", nil)
                 row:SetAttribute("clickbutton", nil)
+                row:SetAttribute("clickbutton1", nil)
             end
             row:SetEnabled(canClick)
         end

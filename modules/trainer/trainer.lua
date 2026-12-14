@@ -5,6 +5,9 @@ local TM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 local TomTom = _G["TomTom"]
 local HBDPins = _G["HBDPins"]
 
+
+local askedUser = false
+
 StaticPopupDialogs["CALCORE_TRAINER_ADDMEMO"] = {
     text = L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"],
     button1 = YES,
@@ -42,9 +45,20 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
                 end
             end
         end
+        StaticPopup_Show("CALCORE_TRAINER_PURCHASED", data.spellCount, nil, data)
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
 
-        StaticPopup_Show("CALCORE_INFO_DIALOG", L["Purchased "] .. tostring(#data.spellData) .. L[" spell(s) for "] .. tostring(data.totalCost) .. L[" copper!"])
-        -- Run your addon's purchase logic here
+StaticPopupDialogs["CALCORE_TRAINER_PURCHASED"] = {
+    text = L["You bought %s available spells for:"],
+    button1 = ACCEPT,
+    hasMoneyFrame = 1,
+    OnShow = function(self, data)
+        -- 'data' receives the copper amount passed into StaticPopup_Show
+        MoneyFrame_Update(self.MoneyFrame, data.totalCost)
     end,
     timeout = 0,
     whileDead = true,
@@ -271,42 +285,127 @@ local function GetTargetNpcID()
     return nil
 end
 
+local scanTooltip = CreateFrame("GameTooltip", "ForeverTrainerScanTooltip", nil, "GameTooltipTemplate")
+scanTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
+
+local function GetTrainerServiceSpellID(index)
+    scanTooltip:ClearLines()
+    scanTooltip:SetTrainerService(index)
+    local _, spellID = scanTooltip:GetSpell()
+    return spellID
+end
+
+local function BuildClassSpellDB()
+    local npcID = GetTargetNpcID()
+    if not npcID then return end
+    local mapID = GetBestMapForUnit("player")
+    if not mapID then return end
+    SetTrainerServiceTypeFilter("available", 1)
+    SetTrainerServiceTypeFilter("unavailable", 1)
+    SetTrainerServiceTypeFilter("used", 1)
+    ExpandTrainerSkillLine(0)
+
+    local classSpells = CC.db.profile.trainer_spells[CC.playerClass]
+
+    local addedCount = 0
+    local totalScanned = 0
+
+    for _, entry in ipairs(CC.classTrainerDB[mapID]) do
+        if entry.npc == npcID then
+            for i = 1, GetNumTrainerServices() do
+                local name, rank, category = GetTrainerServiceInfo(i)
+                if name and category ~= "header" then
+                    totalScanned = totalScanned + 1
+
+                    local spellID = GetTrainerServiceSpellID(i)
+                    local icon = GetTrainerServiceIcon(i) -- FileDataID (number)
+                    local cost = GetTrainerServiceCost(i) or 0
+                    local reqLevel = GetTrainerServiceLevelReq(i) or 1
+                    local cleanRank = (rank and rank ~= "") and rank or nil
+
+                    -- Use spellID as primary unique key; fallback to Name + Rank if nil
+                    local key = spellID or (name .. ":" .. (cleanRank or "Base"))
+
+                    if not classSpells[key] then
+                        classSpells[key] = {
+                            spellID = spellID,
+                            name = name,
+                            rank = cleanRank,
+                            icon = icon,
+                            cost = cost,
+                            level = reqLevel,
+                            trainers = { [entry.npc] = entry.name }
+                        }
+                        addedCount = addedCount + 1
+                    elseif not classSpells[key].trainers[entry.npc] then
+                        classSpells[key].trainers[entry.npc] = entry.name
+                        addedCount = addedCount + 1
+                    end
+                end
+            end
+             print(string.format(
+            L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."],
+            CC.playerClass, entry.name, totalScanned, addedCount
+        ))
+        end
+    end
+end
+
+local function GetServices()
+    local totalCost = 0
+    local count = 0
+    local spells = {}
+
+    for i = 1, GetNumTrainerServices() do
+        local name, category, icon, rank = GetTrainerServiceInfo(i)
+        print(category)
+        if category == "available" then
+            print(category)
+            local cost = GetTrainerServiceCost(i)
+            totalCost = totalCost + cost
+            count = count + 1
+            spells[name] = {
+                spellCost = cost,
+                spellRank = rank,
+                spellIcon = icon
+            }
+        end
+    end
+    print(table.count(spells))
+    if table.count(spells) == 0 then return end
+
+    if CC.db.profile.trainer_spells[CC.playerClass] then
+        return
+    else
+        BuildClassSpellDB()
+    end
+    local basket = {
+        totalCost = totalCost,
+        spellCount = count,
+        spellData = spells
+    }
+
+    StaticPopup_Show("CALCORE_TRAINER_PURCHASE", count, nil, basket)
+end
+
 local trainerWatcher = CreateFrame("Frame")
 trainerWatcher:SetScript("OnEvent", function(self, event, ...)
+    print(event)
     if not TM:IsEnabled() or not CC.classTrainerDB or not CC.profTrainerDB then
         return
     end
 
     if event == "TRAINER_SHOW" or "TRAINER_UPDATE" then
-        local test = GetNumTrainerServices()
+        if askedUser then return end
+        askedUser = true
 
-        if test == 0 then return end
-
-        local totalCost = 0
-        local count = 0
-        local spells = {}
-
-        for i = 1, GetNumTrainerServices() do
-            local name, category, icon, rank = GetTrainerServiceInfo(i)
-            if category == "available" then
-                local cost = GetTrainerServiceCost(i)
-                totalCost = totalCost + cost
-                count = count + 1
-                spells[name] = {
-                    spellCost = cost,
-                    spellRank = rank,
-                    spellIcon = icon
-                }
-            end
-        end
-
-        local basket = {
-            totalCost = totalCost,
-            spellData = spells
-        }
-
-        StaticPopup_Show("CALCORE_TRAINER_PURCHASE", count, nil, basket)
+        C_Timer.After(2, GetServices)
     end
+
+    if event == "TRAINER_CLOSED" then
+        askedUser = false
+    end
+
     local npcID = GetTargetNpcID()
     if not npcID then return end
 
@@ -554,6 +653,7 @@ function TM:OnEnable()
     end)
     trainerWatcher:RegisterEvent("TRAINER_SHOW")
     trainerWatcher:RegisterEvent("TRAINER_UPDATE")
+    trainerWatcher:RegisterEvent("TRAINER_CLOSED")
     UpdateTrainerFrameVisibility()
 end
 

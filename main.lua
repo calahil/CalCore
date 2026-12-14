@@ -76,7 +76,8 @@ CC.DF["profile"] = {
     talents = { enable = true },
     player = { prof1 = "", prof2 = "" },
     memos = {},
-    tasks = {}
+    tasks = {},
+    trainer_spells = {}
 }
 CC.DF["global"] = {
     minimap = { hide = false },
