@@ -235,8 +235,8 @@ end
 
 local function SetPanelPosition(frame, offset)
     frame:ClearAllPoints()
-    frame:SetPoint("TOPRIGHT", talentFrame, "TOPLEFT", offset, 0)
-    frame:SetPoint("BOTTOMRIGHT", talentFrame, "BOTTOMLEFT", offset, 0)
+    frame:SetPoint("TOPRIGHT", talentFrame, "TOPLEFT", offset, -30)
+    frame:SetPoint("BOTTOMRIGHT", talentFrame, "BOTTOMLEFT", offset, -3)
     frame.currentOffset = offset
 end
 
@@ -340,8 +340,8 @@ local function CreateRow(parent)
             if not button.CanPurchaseRank or button:CanPurchaseRank() then
                 button:Click("LeftButton", false)
             end
-        SelectTalentInTree(self.talent)
-        C_Timer.After(0, RefreshBuildRows)
+            SelectTalentInTree(self.talent)
+            C_Timer.After(0, RefreshBuildRows)
         elseif not SelectTalentInTree(self.talent) then
             CC:Print(L["Unable to select that talent in the talent tree."])
         end
@@ -446,6 +446,40 @@ RefreshBuildRows = function()
     end
 end
 
+local function UpdateBG(panel_input, build)
+    local className = strlower(strtrim(CC.playerClass)):gsub("%s+", "")
+    local specName = strlower(strtrim(build.name)):gsub("%s+", "")
+    local atlasName = "talent-background-" .. className
+    local info = C_Texture.GetAtlasInfo(atlasName)
+
+    if not info then
+        CC:Print("Could not find talent background atlas: " .. atlasName)
+        return
+    end
+
+    local sectionBySpec = {
+        beastmastery = 1,
+        marksmanship = 2,
+        survival = 3,
+    }
+
+    local left = info.leftTexCoord
+    local right = info.rightTexCoord
+    local section = sectionBySpec[specName]
+
+    if section then
+        local sectionWidth = (right - left) / 3
+        left = left + (section - 1) * sectionWidth
+        right = left + sectionWidth * 0.25
+    end
+
+    panel_input.Bg:SetTexture(info.file or info.filename)
+    panel_input.Bg:SetTexCoord(
+        left, right, info.topTexCoord, info.bottomTexCoord)
+    panel_input.Bg:SetHorizTile(false)
+    panel_input.Bg:SetVertTile(false)
+end
+
 local function InitializeTalentWindow()
     if not talentFrame then
         talentFrame = PlayerSpellsFrame and PlayerSpellsFrame.TalentsFrame
@@ -459,7 +493,6 @@ local function InitializeTalentWindow()
     tabButton:SetID(0)
     tabButton:SetSize(34, 34)
     tabButton:SetText("")
-    tabButton:SetScale(1.5)
     tabButton:SetPoint("TOPLEFT", talentFrame, "BOTTOMLEFT", 0, 0)
     tabButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square",
         "ADD")
@@ -471,11 +504,13 @@ local function InitializeTalentWindow()
         if TLTM:IsEnabled() then SetPanelOpen(not panel.isOpen) end
     end)
 
-    panel = CreateFrame("Frame", nil, talentFrame,
-        "BasicFrameTemplateWithInset")
+    panel = CreateFrame("Frame", nil, talentFrame, "PortraitFrameTemplate")
+    --"BasicFrameTemplateWithInset")
     panel:SetWidth(PANEL_WIDTH)
     panel:SetFrameStrata("DIALOG")
-    panel.TitleText:SetText(L["Talent Build Guide"])
+    local struct = { category = "CLASS" }
+    panel.PortraitContainer.portrait:SetTexture(CC:GetTaskIcon(struct))
+    panel.TitleContainer.TitleText:SetText(L["Talent Build Guide"])
     panel.CloseButton:SetScript("OnClick", function()
         SetPanelOpen(false)
     end)
@@ -484,7 +519,7 @@ local function InitializeTalentWindow()
     panel:Hide()
 
     local buildLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    buildLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -38)
+    buildLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -60)
     buildLabel:SetText(L["Build"])
 
     panel.dropdown = CreateFrame("Frame", nil, panel,
@@ -502,6 +537,7 @@ local function InitializeTalentWindow()
             info.func = function()
                 selectedBuild = selected
                 UIDropDownMenu_SetText(panel.dropdown, selected.name)
+                UpdateBG(panel, selectedBuild)
                 RefreshBuildRows()
             end
             UIDropDownMenu_AddButton(info, level)
@@ -510,7 +546,7 @@ local function InitializeTalentWindow()
 
     panel.scroll = CreateFrame("ScrollFrame", nil, panel,
         "UIPanelScrollFrameTemplate")
-    panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -92)
+    panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -115)
     panel.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 12)
     panel.content = CreateFrame("Frame", nil, panel.scroll)
     panel.content:SetSize(1, 1)
@@ -536,7 +572,14 @@ local function InitializeTalentWindow()
             SetPanelPosition(self, -PANEL_WIDTH)
         end
     end)
-    talentFrame:HookScript("OnShow", RefreshBuildRows)
+    talentFrame:HookScript("OnShow", function()
+        SetPanelOpen(true)
+        RefreshBuildRows()
+
+        if selectedBuild then
+            UpdateBG(panel, selectedBuild)
+        end
+    end)
     talentFrame:HookScript("OnHide", function()
         if panel then
             panel.isOpen = false

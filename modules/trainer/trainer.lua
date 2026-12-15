@@ -8,8 +8,24 @@ local HBDPins = _G["HBDPins"]
 
 local askedUser = false
 
-StaticPopupDialogs["CALCORE_TRAINER_ADDMEMO"] = {
+StaticPopupDialogs["CALCORE_TRAINER_LEVEL_ADDMEMO"] = {
     text = L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"],
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function(self, data, data2)
+        CC:AddMemo(CC.blizzUI.spells[1])
+    end,
+    OnCancel = function(self, data, reason)
+        if reason == "clicked" then return end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3 -- Helps prevent UI taint with Blizzard popups
+}
+
+StaticPopupDialogs["CALCORE_TRAINER_BOOK_ADDMEMO"] = {
+    text = L["You Are you sure you want to set a reminder?"],
     button1 = YES,
     button2 = NO,
     OnAccept = function(self, data, data2)
@@ -46,6 +62,9 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
             end
         end
         StaticPopup_Show("CALCORE_TRAINER_PURCHASED", data.spellCount, nil, data)
+    end,
+    OnCancel = function(self, data)
+        askedUser = false
     end,
     timeout = 0,
     whileDead = true,
@@ -300,18 +319,24 @@ local function BuildClassSpellDB()
     if not npcID then return end
     local mapID = GetBestMapForUnit("player")
     if not mapID then return end
-    SetTrainerServiceTypeFilter("available", 1)
-    SetTrainerServiceTypeFilter("unavailable", 1)
-    SetTrainerServiceTypeFilter("used", 1)
-    ExpandTrainerSkillLine(0)
+    SetTrainerServiceTypeFilter("available", true, false)
+    SetTrainerServiceTypeFilter("unavailable", true, false)
+    SetTrainerServiceTypeFilter("used", true, false)
 
-    local classSpells = CC.db.profile.trainer_spells[CC.playerClass]
+    local trainer_spells = CC.db.profile.trainer_spells
+
+    if not trainer_spells[CC.playerClass] then
+        trainer_spells[CC.playerClass] = {}
+    end
+
+    local classSpells = trainer_spells[CC.playerClass]
 
     local addedCount = 0
     local totalScanned = 0
 
     for _, entry in ipairs(CC.classTrainerDB[mapID]) do
         if entry.npc == npcID then
+            CC:Print("Starting spell dump from", entry.name)
             for i = 1, GetNumTrainerServices() do
                 local name, rank, category = GetTrainerServiceInfo(i)
                 if name and category ~= "header" then
@@ -343,10 +368,10 @@ local function BuildClassSpellDB()
                     end
                 end
             end
-             print(string.format(
-            L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."],
-            CC.playerClass, entry.name, totalScanned, addedCount
-        ))
+            print(string.format(
+                L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."],
+                CC.playerClass, entry.name, totalScanned, addedCount
+            ))
         end
     end
 end
@@ -358,9 +383,7 @@ local function GetServices()
 
     for i = 1, GetNumTrainerServices() do
         local name, category, icon, rank = GetTrainerServiceInfo(i)
-        print(category)
         if category == "available" then
-            print(category)
             local cost = GetTrainerServiceCost(i)
             totalCost = totalCost + cost
             count = count + 1
@@ -371,14 +394,11 @@ local function GetServices()
             }
         end
     end
-    print(table.count(spells))
+
     if table.count(spells) == 0 then return end
 
-    if CC.db.profile.trainer_spells[CC.playerClass] then
-        return
-    else
-        BuildClassSpellDB()
-    end
+    BuildClassSpellDB()
+
     local basket = {
         totalCost = totalCost,
         spellCount = count,
@@ -390,7 +410,6 @@ end
 
 local trainerWatcher = CreateFrame("Frame")
 trainerWatcher:SetScript("OnEvent", function(self, event, ...)
-    print(event)
     if not TM:IsEnabled() or not CC.classTrainerDB or not CC.profTrainerDB then
         return
     end
@@ -453,6 +472,22 @@ trainerWatcher:SetScript("OnEvent", function(self, event, ...)
     end
 end)
 
+local function OnButtonEnter(self)
+    if not self.tooltipTitle then return end
+
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(self.tooltipTitle, 1, 0.82, 0)
+    if #self.tooltipText > 0 then
+        for i, k in ipairs(self.tooltipText) do
+            GameTooltip:AddLine(self.tooltipText[i], 1, 1, 1, true)
+        end
+    end
+
+    GameTooltip:Show()
+end
+
+local function OnButtonLeave(self) GameTooltip:Hide() end
+
 local function BlizzUI_Button(struct)
     local function CreateButton()
         if not TM:IsEnabled() then return end
@@ -477,22 +512,85 @@ local function BlizzUI_Button(struct)
         if parent.CalCoreButton then return end
 
         local btnName = struct.frame:gsub("%.", "_") .. "_CalCoreButton"
-        local btn = CreateFrame("Button", btnName, parent)
-        btn:SetSize(32, 32)
 
-        local icon = btn:CreateTexture(nil, "BACKGROUND")
-        icon:SetAllPoints()
+        local f = CreateFrame("Frame", nil, parent)
 
-        -- INV_Scroll_07 (or "Interface\\Icons\\INV_Scroll_07")
-        icon:SetTexture(134943)
-        -- ButtonHilight-Square
-        btn:SetHighlightTexture(130718, "ADD")
-        -- UI-Quickslot-Depress
-        btn:SetPushedTexture(130724)
+        --#region new
+        local btn = CreateFrame("Button", btnName, f)
 
-        btn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", struct.offset[1],
+        if struct.category == CC.playerClass then
+            f:SetSize(44, 44)
+            btn.trainer = UnitClass("player")
+            btn.tooltipTitle = btn.trainer .. " Trainers"
+        else
+            f:SetSize(34, 34)
+            if struct.category == "FIRSTAID" then
+                btn.trainer = "First Aid"
+            else
+                local prefix = string.sub(struct.category, 1, 1)
+                local suffix = string.lower(string.sub(struct.category, 2))
+
+                btn.trainer = prefix .. suffix
+            end
+            btn.tooltipTitle = btn.trainer .. " Trainers"
+        end
+        local vowels = {
+            a = true,
+            e = true,
+            i = true,
+            o = true,
+            u = true,
+            y = true
+        }
+
+        local function startsWithSet(str, set)
+            local firstChar = string.sub(str, 1, 1)
+            return set[firstChar] == true
+        end
+
+        print() 
+        local properGrammer = ""
+
+        if startsWithSet(btn.trainer, vowels) then
+            properGrammer = format(L["Adding a reminder will popup an alert when you enter an area with an %s trainer."], btn.trainer)
+        else
+            properGrammer = format(L["Adding a reminder will popup an alert when you enter an area with a %s trainer."], btn.trainer)
+        end
+        btn.tooltipText = {
+            properGrammer,
+            " ",
+            L["TomTom waypoint support and map pin support"],
+            " ",
+            format(L["|cffeda55fLeft-Click|r to add a reminder to go to your %s trainer."], btn.trainer)
+        }
+
+        local scale = 0.8055555555555556 --oooo the magic number. perhaps dangerous
+        btn:SetSize(f:GetWidth() * scale, f:GetHeight() * scale)
+        btn:SetPoint("CENTER", f)
+
+        --/* 1. Spell Icon */
+        btn.icon = btn:CreateTexture(nil, "ARTWORK")
+        btn.icon:SetTexture(134943)
+        btn.icon:SetAllPoints(btn)
+
+        --/* 2. Apply the rounded-corner mask so the icon doesn't poke out of the frame */
+        btn.mask = btn:CreateMaskTexture()
+        btn.mask:SetAtlas("spellbook-item-spellicon-mask", false)
+        btn.mask:SetAllPoints(btn.icon)
+        btn.icon:AddMaskTexture(btn.mask)
+
+        --/* 3. Ornate Spellbook Border Frame */
+        btn.border = btn:CreateTexture(nil, "OVERLAY")
+        btn.border:SetAtlas("spellbook-item-iconframe", false)
+        btn.border:SetSize(f:GetWidth(), f:GetHeight())
+        btn.border:SetPoint("CENTER", f, -6, -2)
+
+        --/* 4. Hover Highlight */
+        btn:SetHighlightTexture("spellbook-item-unassigned-glow", "ADD")
+        btn:GetHighlightTexture():SetPointsOffset(0, 3)
+        f:SetPoint("TOPRIGHT", parent, "TOPRIGHT", struct.offset[1],
             struct.offset[2])
-        btn:SetFrameStrata("HIGH")
+        f:SetFrameStrata("HIGH")
 
         btn:SetScript("OnClick", function()
             if not TM:IsEnabled() then return end
@@ -508,6 +606,8 @@ local function BlizzUI_Button(struct)
 
             CC:AddMemo(memo)
         end)
+        btn:SetScript("OnEnter", OnButtonEnter)
+        btn:SetScript("OnLeave", OnButtonLeave)
 
         parent.CalCoreButton = btn
 
@@ -631,7 +731,7 @@ end
 local function OnLevelChanged(self, event, ...)
     local level = ...
 
-    if CC:IsEven(level) then StaticPopup_Show("CALCORE_TRAINER_ADDMEMO") end
+    if CC:IsEven(level) then StaticPopup_Show("CALCORE_TRAINER_LEVEL_ADDMEMO") end
 end
 
 function TM:OnEnable()

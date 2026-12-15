@@ -29,6 +29,10 @@ L["You bought %s available spells for:"] = true
 L["Buy all %s available spells?"] = true
 L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"] = true
 L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."] = true
+L["Adding a reminder will popup an alert when you enter an area with an %s trainer."] = true
+L["Adding a reminder will popup an alert when you enter an area with a %s trainer."] = true
+L["TomTom waypoint support and map pin support"] = true
+L["|cffeda55fLeft-Click|r to add a reminder to go to your %s trainer."] = true
 
 --Minimap Config
 L["Minimap"] = true
