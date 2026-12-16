@@ -79,13 +79,14 @@ end
 
 local MinimizedSize = 40
 function CC:IsMaximized(frame) return frame:GetHeight() > MinimizedSize end
+
 ---------------------
 -- Frame Functions --
---------------------- 
+---------------------
 function CC:BaseFrame(name, size)
     local f =
         CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
-    f.DefaultSize = { width = size.width, height = size.height}
+    f.DefaultSize = { width = size.width, height = size.height }
     f:SetSize(f.DefaultSize.width, MinimizedSize)
     f:SetPoint("TOPLEFT")
     f:SetMovable(true)
@@ -114,7 +115,7 @@ function CC:BaseFrame(name, size)
         "TopRightCorner", "TopLeftCorner"
     }
 
-    local function SetBodyShown(shown)
+   local function SetBodyShown(shown)
         for _, key in ipairs(bodyRegions) do
             local region = f[key]
             if region then
@@ -139,7 +140,6 @@ function CC:BaseFrame(name, size)
             return
         end
 
-        --parchment:Show()
         for i, v in ipairs(f.CustomFrames) do
             v:Show()
         end
@@ -153,8 +153,7 @@ function CC:BaseFrame(name, size)
             return
         end
 
-        --parchment:Hide()
-         for i, v in ipairs(f.CustomFrames) do
+        for i, v in ipairs(f.CustomFrames) do
             v:Hide()
         end
         SetBodyShown(false)
@@ -180,14 +179,14 @@ function CC:Window(name, size)
     f.scrollBox:SetPoint("TOPLEFT", inset, "TOPLEFT", 0, -52)
     f.scrollBox:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", 0, 8)
 
-    f.CustomFrames[#f.CustomFrames+1] = f.scrollBox
+    f.CustomFrames[#f.CustomFrames + 1] = f.scrollBox
 
     --[[ Scroll Bar ]]
     f.scrollBar = CreateFrame("EventFrame", nil, inset, "MinimalScrollBar")
     f.scrollBar:SetPoint("TOPLEFT", f.scrollBox, "TOPRIGHT", -22, 26)
     f.scrollBar:SetPoint("BOTTOMLEFT", f.scrollBox, "BOTTOMRIGHT", -22, 0)
 
-    f.CustomFrames[#f.CustomFrames+1] = f.scrollBar
+    f.CustomFrames[#f.CustomFrames + 1] = f.scrollBar
 
     if CC:IsMaximized(f) then
         f.btn:Maximize()

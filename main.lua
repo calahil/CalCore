@@ -216,7 +216,7 @@ function CC:OnInitialize()
             module:SetEnabledState(self.db.profile[name].enable)
         end
     end
-
+    
     self:RegisterChatCommand("calcore", "SlashCommand")
     self:RegisterChatCommand("cc", "SlashCommand")
 end

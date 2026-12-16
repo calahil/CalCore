@@ -5,15 +5,71 @@ local TM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 local TomTom = _G["TomTom"]
 local HBDPins = _G["HBDPins"]
 
-
+local GetBestMapForUnit = C_Map.GetBestMapForUnit
 local askedUser = false
+
+local function RemoveMemoTask(struct)
+    for i = #CC.db.profile.memos, 1, -1 do
+        if CC.db.profile.memos[i].category == struct.category then
+            table.remove(CC.db.profile.memos, i)
+        end
+    end
+
+    CC.Frames.trainerFrame.db:Remove(struct)
+    StaticPopup_Show("CALCORE_INFO_DIALOG",
+        L["Trainer Note Completed!"])
+end
+
+local function UpdateTrainerFrameVisibility()
+    local frame = CC.Frames.trainerFrame
+    if not frame or not frame.db then return end
+
+    local mapID = GetBestMapForUnit("player")
+    local hasTrainers = mapID and
+        ((CC.profTrainerDB and CC.profTrainerDB[mapID]) or
+            (CC.classTrainerDB and CC.classTrainerDB[mapID]))
+    if hasTrainers and frame.db:GetSize() > 0 then
+        frame:Show()
+    else
+        frame:Hide()
+    end
+end
+
+local function AddMemoTask(struct)
+    if not TM:IsEnabled() then return end
+
+    CC:Yell(L["Crafting Task Added!"])
+
+    for i = #CC.db.profile.memos, 1, -1 do
+        if CC.db.profile.memos[i].category == struct.category then
+            StaticPopup_Show("CALCORE_INFO_DIALOG",
+                L["You already added this Trainer note."])
+            return
+        end
+    end
+
+    CC.db.profile.memos[#CC.db.profile.memos + 1] = struct
+    CC.Frames.trainerFrame.db:Insert(struct)
+    UpdateTrainerFrameVisibility()
+    StaticPopup_Show("CALCORE_INFO_DIALOG",
+        L["Trainer Note Added"])
+end
+
 
 StaticPopupDialogs["CALCORE_TRAINER_LEVEL_ADDMEMO"] = {
     text = L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"],
     button1 = YES,
     button2 = NO,
     OnAccept = function(self, data, data2)
-        CC:AddMemo(CC.blizzUI.spells[1])
+        local memo = {
+            ["memo"] = data.memo,
+            ["category"] = data.category,
+            ["itemID"] = data.itemID,
+            ["subcategory"] = "ERRAND",
+            ["ready"] = false,
+            ["data"] = data.data
+        }
+        AddMemoTask(memo)
     end,
     OnCancel = function(self, data, reason)
         if reason == "clicked" then return end
@@ -29,7 +85,15 @@ StaticPopupDialogs["CALCORE_TRAINER_BOOK_ADDMEMO"] = {
     button1 = YES,
     button2 = NO,
     OnAccept = function(self, data, data2)
-        CC:AddMemo(CC.blizzUI.spells[1])
+        local memo = {
+            ["memo"] = data.memo,
+            ["category"] = data.category,
+            ["itemID"] = data.itemID,
+            ["subcategory"] = "ERRAND",
+            ["ready"] = false,
+            ["data"] = data.data
+        }
+        AddMemoTask(memo)
     end,
     OnCancel = function(self, data, reason)
         if reason == "clicked" then return end
@@ -73,7 +137,7 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
 
 StaticPopupDialogs["CALCORE_TRAINER_PURCHASED"] = {
     text = L["You bought %s available spells for:"],
-    button1 = ACCEPT,
+    button1 = OKAY,
     hasMoneyFrame = 1,
     OnShow = function(self, data)
         -- 'data' receives the copper amount passed into StaticPopup_Show
@@ -161,7 +225,6 @@ local function CleanTrainerTable(raw)
     return cleaned
 end
 
-local GetBestMapForUnit = C_Map.GetBestMapForUnit
 local GetPlayerMapPosition = C_Map.GetPlayerMapPosition
 local UnitFactionGroup = UnitFactionGroup
 local UnitGUID = UnitGUID
@@ -279,21 +342,6 @@ local function SetTrainerWaypoint(data)
     end
     CC:Yell(string.format("CalCore: %s is at %.1f, %.1f", trainer.name,
         trainer.x * 100, trainer.y * 100))
-end
-
-local function UpdateTrainerFrameVisibility()
-    local frame = CC.Frames.trainerFrame
-    if not frame or not frame.db then return end
-
-    local mapID = GetBestMapForUnit("player")
-    local hasTrainers = mapID and
-        ((CC.profTrainerDB and CC.profTrainerDB[mapID]) or
-            (CC.classTrainerDB and CC.classTrainerDB[mapID]))
-    if hasTrainers and frame.db:GetSize() > 0 then
-        frame:Show()
-    else
-        frame:Hide()
-    end
 end
 
 local function GetTargetNpcID()
@@ -453,9 +501,7 @@ trainerWatcher:SetScript("OnEvent", function(self, event, ...)
     if matchedCategory then
         for i = #CC.db.profile.memos, 1, -1 do
             if CC.db.profile.memos[i].category == matchedCategory then
-                CC:Yell("Task: '" .. CC.db.profile.memos[i].memo ..
-                    "' is complete")
-                table.remove(CC.db.profile.memos, i)
+                RemoveMemoTask(CC.db.profile.memos[i])
             end
         end
         local frame = CC.Frames.trainerFrame
@@ -548,13 +594,15 @@ local function BlizzUI_Button(struct)
             return set[firstChar] == true
         end
 
-        print() 
+        print()
         local properGrammer = ""
 
         if startsWithSet(btn.trainer, vowels) then
-            properGrammer = format(L["Adding a reminder will popup an alert when you enter an area with an %s trainer."], btn.trainer)
+            properGrammer = format(L["Adding a reminder will popup an alert when you enter an area with an %s trainer."],
+                btn.trainer)
         else
-            properGrammer = format(L["Adding a reminder will popup an alert when you enter an area with a %s trainer."], btn.trainer)
+            properGrammer = format(L["Adding a reminder will popup an alert when you enter an area with a %s trainer."],
+                btn.trainer)
         end
         btn.tooltipText = {
             properGrammer,
@@ -594,17 +642,7 @@ local function BlizzUI_Button(struct)
 
         btn:SetScript("OnClick", function()
             if not TM:IsEnabled() then return end
-
-            local memo = {
-                ["memo"] = struct.memo,
-                ["category"] = struct.category,
-                ["itemID"] = struct.itemID,
-                ["subcategory"] = "ERRAND",
-                ["ready"] = false,
-                ["data"] = struct.data
-            }
-
-            CC:AddMemo(memo)
+            StaticPopup_Show("CALCORE_TRAINER_BOOK_ADDMEMO", nil, nil, struct)
         end)
         btn:SetScript("OnEnter", OnButtonEnter)
         btn:SetScript("OnLeave", OnButtonLeave)
@@ -731,7 +769,7 @@ end
 local function OnLevelChanged(self, event, ...)
     local level = ...
 
-    if CC:IsEven(level) then StaticPopup_Show("CALCORE_TRAINER_LEVEL_ADDMEMO") end
+    if CC:IsEven(level) then StaticPopup_Show("CALCORE_TRAINER_LEVEL_ADDMEMO", nil, nil, CC.blizzUI.spells[1]) end
 end
 
 function TM:OnEnable()
@@ -780,21 +818,4 @@ function TM:RefreshProfile()
     frame.db:Flush()
     frame.db:InsertTable(CC.db.profile.memos)
     UpdateTrainerFrameVisibility()
-end
-
-function CC:AddMemo(struct)
-    if not TM:IsEnabled() then return end
-
-    for i = #CC.db.profile.memos, 1, -1 do
-        if CC.db.profile.memos[i].category == struct.category then
-            StaticPopup_Show("CALCORE_INFO_DIALOG",
-                L["You already added this Trainer note."])
-            return
-        end
-    end
-
-    CC.db.profile.memos[#CC.db.profile.memos + 1] = struct
-    CC.Frames.trainerFrame.db:Insert(struct)
-    UpdateTrainerFrameVisibility()
-    CC:Yell(L["Trainer Note Added"])
 end
