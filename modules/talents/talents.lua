@@ -250,7 +250,7 @@ local function SetPanelOpen(open)
     panel.isOpen = open
     if open then
         panel:Show()
-        RefreshBuildRows()
+        CC:RunAfterCombat(RefreshBuildRows)
     end
 
     panel:SetScript("OnUpdate", function(self, delta)
@@ -341,7 +341,9 @@ local function CreateRow(parent)
                 button:Click("LeftButton", false)
             end
             SelectTalentInTree(self.talent)
-            C_Timer.After(0, RefreshBuildRows)
+            C_Timer.After(0, function()
+                CC:RunAfterCombat(RefreshBuildRows)
+            end)
         elseif not SelectTalentInTree(self.talent) then
             CC:Print(L["Unable to select that talent in the talent tree."])
         end
@@ -538,7 +540,7 @@ local function InitializeTalentWindow()
                 selectedBuild = selected
                 UIDropDownMenu_SetText(panel.dropdown, selected.name)
                 UpdateBG(panel, selectedBuild)
-                RefreshBuildRows()
+                CC:RunAfterCombat(RefreshBuildRows)
             end
             UIDropDownMenu_AddButton(info, level)
         end
@@ -574,7 +576,7 @@ local function InitializeTalentWindow()
     end)
     talentFrame:HookScript("OnShow", function()
         SetPanelOpen(true)
-        RefreshBuildRows()
+        CC:RunAfterCombat(RefreshBuildRows)
 
         if selectedBuild then
             UpdateBG(panel, selectedBuild)
@@ -593,14 +595,18 @@ local function InitializeTalentWindow()
     if not CC.db.profile.talents.enable then
         tabButton:Hide()
     end
-    RefreshBuildRows()
+    CC:RunAfterCombat(RefreshBuildRows)
     return true
 end
 
 local function OnTalentEvent()
     if not TLTM:IsEnabled() then return end
     InitializeTalentWindow()
-    if panel then C_Timer.After(0, RefreshBuildRows) end
+    if panel then
+        C_Timer.After(0, function()
+            CC:RunAfterCombat(RefreshBuildRows)
+        end)
+    end
 end
 
 function TLTM:OnEnable()

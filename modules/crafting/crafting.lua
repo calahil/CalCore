@@ -633,7 +633,7 @@ end
 
 local function Initialize()
     if CC.Frames.craftingFrame then return end
-    CC.Frames.craftingFrame = CC:Window(L["CalCore Crafting Window"], { width = 340, height = 440 })
+    CC.Frames.craftingFrame = CC:Window(L["CalCore Crafting Window"], { width = 340, height = 300 })
     SetupWindow(CC.Frames.craftingFrame)
 end
 

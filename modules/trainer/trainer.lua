@@ -8,6 +8,25 @@ local HBDPins = _G["HBDPins"]
 local GetBestMapForUnit = C_Map.GetBestMapForUnit
 local askedUser = false
 
+local function FormatCategory(category)
+    if category == CC.playerClass then
+        local class = UnitClass("player")
+        if class then
+            return class
+        end
+    else
+        if category == "FIRSTAID" then
+            return "First Aid"
+        else
+            local prefix = string.sub(category, 1, 1)
+            local suffix = string.lower(string.sub(category, 2))
+
+            return prefix .. suffix
+        end
+    end
+    return "nil"
+end
+
 local function RemoveMemoTask(struct)
     for i = #CC.db.profile.memos, 1, -1 do
         if CC.db.profile.memos[i].category == struct.category then
@@ -17,7 +36,7 @@ local function RemoveMemoTask(struct)
 
     CC.Frames.trainerFrame.db:Remove(struct)
     StaticPopup_Show("CALCORE_INFO_DIALOG",
-        L["Trainer Note Completed!"])
+        format(L["%s Trainer Note Completed!"], FormatCategory(struct.category)))
 end
 
 local function UpdateTrainerFrameVisibility()
@@ -29,18 +48,14 @@ local function UpdateTrainerFrameVisibility()
         ((CC.profTrainerDB and CC.profTrainerDB[mapID]) or
             (CC.classTrainerDB and CC.classTrainerDB[mapID]))
     if hasTrainers and frame.db:GetSize() > 0 then
-        frame:Show()
+        CC:MinMax(frame, true)
     else
-        frame:Hide()
+        CC:MinMax(frame, false)
     end
 end
 
 local function AddMemoTask(struct)
-    if not TM:IsEnabled() then return end
-
-    CC:Yell(L["Crafting Task Added!"])
-
-    for i = #CC.db.profile.memos, 1, -1 do
+    for i = 1, #CC.db.profile.memos do
         if CC.db.profile.memos[i].category == struct.category then
             StaticPopup_Show("CALCORE_INFO_DIALOG",
                 L["You already added this Trainer note."])
@@ -48,11 +63,14 @@ local function AddMemoTask(struct)
         end
     end
 
-    CC.db.profile.memos[#CC.db.profile.memos + 1] = struct
-    CC.Frames.trainerFrame.db:Insert(struct)
+    table.insert(CC.db.profile.memos, struct)
+
+    if CC.Frames.trainerFrame and CC.Frames.trainerFrame.db then
+        CC.Frames.trainerFrame.db:Insert(struct)
+    end
     UpdateTrainerFrameVisibility()
     StaticPopup_Show("CALCORE_INFO_DIALOG",
-        L["Trainer Note Added"])
+        format(L["%s Trainer Note Added"], FormatCategory(struct.category)))
 end
 
 
@@ -295,8 +313,7 @@ end
 local function SetTrainerWaypoint(data)
     local trainer, mapID = FindClosestTrainer(data.category)
     if not trainer then
-        CC:Yell(L["CalCore: No matching trainer for "] .. tostring(data.memo) ..
-            L[" in this city."])
+        print(L["|cff00ff00[CalCore]|r No matching trainer for %s in this city."], FormatCategory(data.category))
         return
     end
 
@@ -340,7 +357,7 @@ local function SetTrainerWaypoint(data)
         HBDPins:AddMinimapIconMap("CalCore", CC.minimapPin, mapID, trainer.x,
             trainer.y, true, true)
     end
-    CC:Yell(string.format("CalCore: %s is at %.1f, %.1f", trainer.name,
+    print(string.format(L["|cff00ff00[CalCore]|r %s is at %.1f, %.1f"], trainer.name,
         trainer.x * 100, trainer.y * 100))
 end
 
@@ -371,7 +388,7 @@ local function BuildClassSpellDB()
     SetTrainerServiceTypeFilter("unavailable", true, false)
     SetTrainerServiceTypeFilter("used", true, false)
 
-    local trainer_spells = CC.db.profile.trainer_spells
+    local trainer_spells = CC.db.global.trainer_spells
 
     if not trainer_spells[CC.playerClass] then
         trainer_spells[CC.playerClass] = {}
@@ -384,7 +401,7 @@ local function BuildClassSpellDB()
 
     for _, entry in ipairs(CC.classTrainerDB[mapID]) do
         if entry.npc == npcID then
-            CC:Print("Starting spell dump from", entry.name)
+            print(L["|cff00ff00[TrainerScraper]|r Starting spell dump from %s"], entry.name)
             for i = 1, GetNumTrainerServices() do
                 local name, rank, category = GetTrainerServiceInfo(i)
                 if name and category ~= "header" then
@@ -416,7 +433,7 @@ local function BuildClassSpellDB()
                     end
                 end
             end
-            print(string.format(
+            print(format(
                 L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."],
                 CC.playerClass, entry.name, totalScanned, addedCount
             ))
@@ -560,25 +577,20 @@ local function BlizzUI_Button(struct)
         local btnName = struct.frame:gsub("%.", "_") .. "_CalCoreButton"
 
         local f = CreateFrame("Frame", nil, parent)
+        if struct.category == "DEFAULT" then
+            struct.memo = L["Choose a primary/secondary profession first"]
+        else
+            struct.memo = format(L["Go to a %s trainer"], FormatCategory(struct.category))
+        end
 
         --#region new
         local btn = CreateFrame("Button", btnName, f)
-
+        btn.trainer = FormatCategory(struct.category)
+        btn.tooltipTitle = btn.trainer .. " Trainers"
         if struct.category == CC.playerClass then
             f:SetSize(44, 44)
-            btn.trainer = UnitClass("player")
-            btn.tooltipTitle = btn.trainer .. " Trainers"
         else
             f:SetSize(34, 34)
-            if struct.category == "FIRSTAID" then
-                btn.trainer = "First Aid"
-            else
-                local prefix = string.sub(struct.category, 1, 1)
-                local suffix = string.lower(string.sub(struct.category, 2))
-
-                btn.trainer = prefix .. suffix
-            end
-            btn.tooltipTitle = btn.trainer .. " Trainers"
         end
         local vowels = {
             a = true,
@@ -729,7 +741,6 @@ local function SetupWindow(frame)
         frame.db:InsertTable(CC.db.profile.memos)
     end
     frame.scrollView:SetDataProvider(frame.db)
-    frame:Hide()
 end
 
 local function Initialize()
@@ -741,9 +752,9 @@ local function Initialize()
     end
 
     if not CC.Frames.trainerFrame then
-        CC.Frames.trainerFrame = CC:Window(L["CalCore Trainer Window"], { width = 340, height = 250 })
+        CC.Frames.trainerFrame = CC:Window(L["CalCore Trainer Window"], { width = 340, height = 200 })
         CC.Frames.trainerFrame:ClearAllPoints()
-        CC.Frames.trainerFrame:SetPoint("BOTTOMLEFT")
+        CC.Frames.trainerFrame:SetPoint("TOPLEFT", 698, 0)
         SetupWindow(CC.Frames.trainerFrame)
     end
 

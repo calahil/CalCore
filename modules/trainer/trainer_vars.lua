@@ -7,32 +7,18 @@ function CC:LoadTrainerVars()
 
     local profession1 = prof1 and GetProfessionInfo(prof1)
     local profession2 = prof2 and GetProfessionInfo(prof2)
-    local profName1 = profession1 and string.upper(profession1) or "DEFAULT"
-    local profName2 = profession2 and string.upper(profession2) or "DEFAULT"
+    CC.playerProf1 = profession1 and string.upper(profession1) or "DEFAULT1"
+    CC.playerProf2 = profession2 and string.upper(profession2) or "DEFAULT2"
 
     CC.trainerButtons = {}
-
-    CC.strings = {
-        ["Spellbook"] = "Go to the " .. CC.playerClass .. " trainer",
-        ["Profession1"] = profession1 and
-            ("Go to your " .. profession1 .. " trainer") or
-                "Choose a primary profession first",
-        ["Profession2"] = profession2 and
-            ("Go to your " .. profession2 .. " trainer") or
-                "Choose a secondary profession first",
-        ["Profession3"] = "Go to your Cooking trainer",
-        ["Profession4"] = "Go to your Fishing trainer",
-        ["Profession5"] = "Go to your First Aid trainer"
-
-    }
 
     local professionButtons = {}
     if profession1 then
         professionButtons[#professionButtons + 1] = {
             addon = "Blizzard_Professions",
             frame = "ProfessionsFrame.BookPage.ProfessionsContentFrame.PrimaryProfession1",
-            memo = CC.strings["Profession1"],
-            category = profName1,
+            memo = "",
+            category = CC.playerProf1,
             offset = {-7, -7}
         }
     end
@@ -40,29 +26,29 @@ function CC:LoadTrainerVars()
         professionButtons[#professionButtons + 1] = {
             addon = "Blizzard_Professions",
             frame = "ProfessionsFrame.BookPage.ProfessionsContentFrame.PrimaryProfession2",
-            memo = CC.strings["Profession2"],
-            category = profName2,
+            memo = "",
+            category = CC.playerProf2,
             offset = {-7, -7}
         }
     end
     professionButtons[#professionButtons + 1] = {
         addon = "Blizzard_Professions",
         frame = "ProfessionsFrame.BookPage.ProfessionsContentFrame.SecondaryProfession1",
-        memo = CC.strings["Profession3"],
+        memo = "",
         category = "COOKING",
         offset = {-7, -7}
     }
     professionButtons[#professionButtons + 1] = {
         addon = "Blizzard_Professions",
         frame = "ProfessionsFrame.BookPage.ProfessionsContentFrame.SecondaryProfession2",
-        memo = CC.strings["Profession4"],
+        memo = "",
         category = "FISHING",
         offset = {-7, -7}
     }
     professionButtons[#professionButtons + 1] = {
         addon = "Blizzard_Professions",
         frame = "ProfessionsFrame.BookPage.ProfessionsContentFrame.SecondaryProfession3",
-        memo = CC.strings["Profession5"],
+        memo = "",
         category = "FIRSTAID",
         offset = {-7, -7}
     }
@@ -72,7 +58,7 @@ function CC:LoadTrainerVars()
             {
                 addon = "Blizzard_PlayerSpells",
                 frame = "PlayerSpellsFrame.SpellBookFrame",
-                memo = CC.strings["Spellbook"],
+                memo = "",
                 category = CC.playerClass,
                 offset = {-24, -72}
             }

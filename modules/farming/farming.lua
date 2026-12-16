@@ -521,7 +521,7 @@ CC.options.args.farming = {
 
 local function Initialize()
     if CC.Frames.farmingFrame then return end
-    local frame = CC:BaseFrame(L["CalCore Farming History"], { width = 330, height = 500 })
+    local frame = CC:BaseFrame(L["CalCore Farming History"], { width = 330, height = 400 })
 
     frame.status = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 
@@ -555,7 +555,7 @@ local function Initialize()
         tab:SetID(index)
         tab:SetText(label)
         tab:SetSize(tabWidths[index], 24)
-        tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", tabOffsets[index], -2)
+        tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", tabOffsets[index], -1)
         tab:Show()
         tab:SetScript("OnClick", function(button)
             frame.activeTab = button:GetID()

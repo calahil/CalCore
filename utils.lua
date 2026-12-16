@@ -77,12 +77,49 @@ function CC:Yell(msg)
     end
 end
 
-local MinimizedSize = 40
-function CC:IsMaximized(frame) return frame:GetHeight() > MinimizedSize end
+local combatQueue = {}
+local combatFrame = CreateFrame("Frame")
+combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+
+combatFrame:SetScript("OnEvent", function()
+    for i = 1, #combatQueue do
+        combatQueue[i]()
+    end
+    wipe(combatQueue)
+end)
+
+function CC:RunAfterCombat(func)
+    if InCombatLockdown() then
+        table.insert(combatQueue, func)
+    else
+        func()
+    end
+end
 
 ---------------------
 -- Frame Functions --
 ---------------------
+local MinimizedSize = 40
+function CC:IsMaximized(frame) return frame:GetHeight() > MinimizedSize end
+
+function CC:MinMax(f, max)
+    local minMax = CC:IsMaximized(f)
+
+    if minMax then
+        if max then
+            f.btn:Maximize()
+        else
+            f.btn:Minimize()
+        end
+    else
+        if max then
+            f.btn:Maximize()
+        else
+            f.btn:Minimize()
+        end
+    end
+end
+
 function CC:BaseFrame(name, size)
     local f =
         CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
@@ -115,7 +152,7 @@ function CC:BaseFrame(name, size)
         "TopRightCorner", "TopLeftCorner"
     }
 
-   local function SetBodyShown(shown)
+    local function SetBodyShown(shown)
         for _, key in ipairs(bodyRegions) do
             local region = f[key]
             if region then
@@ -160,11 +197,7 @@ function CC:BaseFrame(name, size)
         f:SetSize(f.DefaultSize.width, MinimizedSize)
     end)
 
-    if CC:IsMaximized(f) then
-        f.btn:Maximize()
-    else
-        f.btn:Minimize()
-    end
+    CC:MinMax(f)
 
     return f
 end
@@ -188,11 +221,7 @@ function CC:Window(name, size)
 
     f.CustomFrames[#f.CustomFrames + 1] = f.scrollBar
 
-    if CC:IsMaximized(f) then
-        f.btn:Maximize()
-    else
-        f.btn:Minimize()
-    end
+    CC:MinMax(f)
 
     return f
 end
