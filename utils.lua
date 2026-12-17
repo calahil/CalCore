@@ -103,6 +103,9 @@ local MinimizedSize = 40
 function CC:IsMaximized(frame) return frame:GetHeight() > MinimizedSize end
 
 function CC:MinMax(f, max)
+    if max == nil then
+        max = false
+    end
     local minMax = CC:IsMaximized(f)
 
     if minMax then

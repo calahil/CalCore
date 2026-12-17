@@ -77,7 +77,7 @@ CC.DF["profile"] = {
     player = { prof1 = "", prof2 = "" },
     memos = {},
     tasks = {},
-    trainer_spells = {}
+    inventory = {}
 }
 CC.DF["global"] = {
     minimap = { hide = false },
@@ -89,7 +89,8 @@ CC.DF["global"] = {
         ignoredItems = {},
         items = {},
         zones = {}
-    }
+    },
+    trainer_spells = {}
 }
 CC.privateVars = {}
 CC.privateVars["profile"] = {} -- Defaults
@@ -216,7 +217,7 @@ function CC:OnInitialize()
             module:SetEnabledState(self.db.profile[name].enable)
         end
     end
-    
+
     self:RegisterChatCommand("calcore", "SlashCommand")
     self:RegisterChatCommand("cc", "SlashCommand")
 end

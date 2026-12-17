@@ -8,12 +8,32 @@ L["Welcome to |cff0070deCalCore|r "] = true
 L["A suite of leveling and profession tools."] = true
 L["Debug Mode"] = true
 
+--Inventory Module
+L["Inventory Module"] = true
+L["Enable Inventory Module"] = true
+L["|cff00ff00[CalCore]|r %s -> %s: %d"] = true
+L["How many %s to %s"] = true
+L["|T%d:14:14:0:0|t |c%s%s|r"] = true
+L[" |cffffffff(%d)|r"] = true
+L["%s?\n|cffaaaaaa(In bags: %d)|r"] = true
+L["|cffff4444Clear All Allocations|r"] = true
+L["|cff00ff00[CalCore]|r Cleared:"] = true
+L["Inventory Allocations:"] = true
+L["  |T%d:12:12:0:0|t |c%s%s|r"] = true
+L["Auction"] = true
+L["Bank / Warband"] = true
+L["Vendor"] = true
+L["Mail"] = true
+
 --Trainer Module
 L["CalCore Trainer Window"] = true
 L["Trainer Module"] = true
 L["Enable Trainer Module"] = true
 L["%s Trainer Note Completed!"] = true
 L["Go to a %s trainer"] = true
+L["Go to a Cooking trainer"] = true
+L["Go to a Fishing trainer"] = true
+L["Go to a First Aid trainer"] = true
 L["|cff00ff00[CalCore]|r Choose a primary/secondary profession first"] = true
 L["Message"] = true
 L["The message to be displayed when you get home."] = true
