@@ -147,15 +147,34 @@ local function OpenRouterContextMenu(itemID, itemLink)
     end)
 end
 
-hooksecurefunc(C_MerchantFrame, "SellAllJunkItems", function()
-    local vendorList = CC.db.profile.inventory
+local function VendorItems()
+     local vendorList = CC.db.profile.inventory
+    if not vendorList or not next(vendorList) then
+        return
+    end
 
-    if #vendorList > 0 then
-        for k, v in pairs(vendorList) do
-            if k["VENDOR"] then
+    for itemID, actions in pairs(vendorList) do
+        local qtyToSell = actions["VENDOR"]
+        local numericID = tonumber(itemID)
+
+        if numericID and qtyToSell and qtyToSell > 0 then
+            local count = self:SellItemByID(numericID, qtyToSell)
+            print(format("ItemID: %d Count: %d", numericID, count))
+
+            if count > 0 then
+                actions["VENDOR"] = nil
+                if not next(actions) then
+                    vendorList[itemID] = nil
+                end
             end
         end
     end
+
+    self:UpdateState(vendorList)
+end
+
+hooksecurefunc(C_MerchantFrame, "SellAllJunkItems", function()
+    VendorItems()
 end)
 
 -- 4. Bag-Addon-Friendly Alt + Left Click Hook
@@ -297,30 +316,10 @@ function CalCoreVendorButtonMixin:OnEvent()
 end
 
 function CalCoreVendorButtonMixin:OnClick(mouseButton, down)
-    local vendorList = CC.db.profile.inventory
-    if not vendorList or not next(vendorList) then
-        return
+    VendorItems()
+    if MerchantFrame and MerchantFrame.SellAllJunkItems then
+        C_MerchantFrame.SellAllJunkItems()
     end
-
-    for itemID, actions in pairs(vendorList) do
-        local qtyToSell = actions["VENDOR"]
-        local numericID = tonumber(itemID)
-
-        if numericID and qtyToSell and qtyToSell > 0 then
-            local count = self:SellItemByID(numericID, qtyToSell)
-            print(format("ItemID: %d Count: %d", numericID, count))
-
-            if count > 0 then
-                actions["VENDOR"] = nil
-                if not next(actions) then
-                    vendorList[itemID] = nil
-                end
-            end
-        end
-    end
-
-    self:UpdateState(vendorList)
-    print("Mixin button clicked with:", mouseButton)
 end
 
 function CalCoreVendorButtonMixin:OnEnter()

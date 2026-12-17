@@ -6,7 +6,6 @@ local TomTom = _G["TomTom"]
 local HBDPins = _G["HBDPins"]
 
 local GetBestMapForUnit = C_Map.GetBestMapForUnit
-local askedUser = false
 
 local function FormatCategory(category)
     if category == CC.playerClass then
@@ -144,9 +143,6 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
             end
         end
         StaticPopup_Show("CALCORE_TRAINER_PURCHASED", data.spellCount, nil, data)
-    end,
-    OnCancel = function(self, data)
-        askedUser = false
     end,
     timeout = 0,
     whileDead = true,
@@ -401,7 +397,7 @@ local function BuildClassSpellDB()
 
     for _, entry in ipairs(CC.classTrainerDB[mapID]) do
         if entry.npc == npcID then
-            print(L["|cff00ff00[TrainerScraper]|r Starting spell dump from %s"], entry.name)
+            print(format(L["|cff00ff00[TrainerScraper]|r Starting spell dump from %s"], entry.name))
             for i = 1, GetNumTrainerServices() do
                 local name, rank, category = GetTrainerServiceInfo(i)
                 if name and category ~= "header" then
@@ -460,9 +456,12 @@ local function GetServices()
         end
     end
 
-    if table.count(spells) == 0 then return end
-
     BuildClassSpellDB()
+
+    if table.count(spells) == 0 then
+        StaticPopup_Show("CALCORE_INFO_DIALOG", "There are no spells to learn.")
+        return
+    end
 
     local basket = {
         totalCost = totalCost,
@@ -474,21 +473,27 @@ local function GetServices()
 end
 
 local trainerWatcher = CreateFrame("Frame")
+trainerWatcher.askedUser = false
+
 trainerWatcher:SetScript("OnEvent", function(self, event, ...)
     if not TM:IsEnabled() or not CC.classTrainerDB or not CC.profTrainerDB then
         return
     end
+    print(event)if event == "TRAINER_CLOSED" then
+        trainerWatcher.askedUser = false
+        return
+    end
 
-    if event == "TRAINER_SHOW" or "TRAINER_UPDATE" then
-        if askedUser then return end
-        askedUser = true
-
+    if ClassTrainerFrame and event == "TRAINER_SHOW" or "TRAINER_UPDATE" then
+        print("Show/Update Count:", tostring(trainerWatcher.askedUser))
+        if trainerWatcher.askedUser then
+            return
+        end
+        trainerWatcher.askedUser = true
         C_Timer.After(2, GetServices)
     end
 
-    if event == "TRAINER_CLOSED" then
-        askedUser = false
-    end
+    
 
     local npcID = GetTargetNpcID()
     if not npcID then return end

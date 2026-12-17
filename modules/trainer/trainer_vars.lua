@@ -32,13 +32,15 @@ function CC:LoadTrainerVars()
     a[1], a[2], a[3], a[4], a[5], a[6], a[7] = GetProfessions()
 
     for i = 1, #a do
-        local name = GetProfessionInfo(a[i])
-        if name == "First Aid" then
-            firstaidMemo = L["Go to a First Aid trainer"]
-        elseif name == "Fishing" then
-            fishingMemo = L["Go to a First Aid trainer"]
-        elseif name == "Cooking" then
-            cookingMemo = L["Go to a Cooking trainer"]
+        if not a[i] == nil then
+            local name = GetProfessionInfo(a[i])
+            if name == "First Aid" then
+                firstaidMemo = L["Go to a First Aid trainer"]
+            elseif name == "Fishing" then
+                fishingMemo = L["Go to a First Aid trainer"]
+            elseif name == "Cooking" then
+                cookingMemo = L["Go to a Cooking trainer"]
+            end
         end
     end
 
