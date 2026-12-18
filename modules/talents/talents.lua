@@ -2,6 +2,8 @@ local CC, L = unpack(select(2, ...))
 local MODNAME = "talents"
 local TLTM = CC:NewModule(MODNAME, "AceEvent-3.0")
 
+CC:RegisterModule(MODNAME)
+
 local PANEL_WIDTH = 270
 local SLIDE_DURATION = 0.18
 local ROW_HEIGHT = 32

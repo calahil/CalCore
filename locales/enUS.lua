@@ -25,6 +25,11 @@ L["Bank / Warband"] = true
 L["Vendor"] = true
 L["Mail"] = true
 
+--Inventory: Vendor Module
+L["Vendor Module"] = true
+L["Enable Vendor Module"] = true
+
+
 --Trainer Module
 L["CalCore Trainer Window"] = true
 L["Trainer Module"] = true

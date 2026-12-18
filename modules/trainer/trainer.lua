@@ -2,6 +2,8 @@ local CC, L, V, P, G = unpack(select(2, ...))
 local MODNAME = "trainers"
 local TM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
+CC:RegisterModule(MODNAME)
+
 local TomTom = _G["TomTom"]
 local HBDPins = _G["HBDPins"]
 

@@ -2,6 +2,8 @@ local CC, L = unpack(select(2, ...))
 local MODNAME = "farming"
 local FM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceTimer-3.0")
 
+CC:RegisterModule(MODNAME)
+
 local LOCATION_TIMER_INTERVAL = 15
 local HOTSPOT_PRECISION = 1000
 local MIN_RECOMMENDATION_SESSIONS = 3

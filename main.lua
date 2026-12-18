@@ -7,6 +7,7 @@ local addonName, Engine = ...
 local CC = LibStub("AceAddon-3.0"):NewAddon(addonName, "AceConsole-3.0",
     "AceEvent-3.0", "AceTimer-3.0")
 CC.Frames = {}
+CC.RegisteredModules = {}
 
 local L = LibStub("AceLocale-3.0"):GetLocale(addonName, false)
 
@@ -77,7 +78,11 @@ CC.DF["profile"] = {
     player = { prof1 = "", prof2 = "" },
     memos = {},
     tasks = {},
-    inventory = {}
+    vendor = { enable = true },
+    inventory = {
+        enable = true,
+        items = {}
+    }
 }
 CC.DF["global"] = {
     minimap = { hide = false },
@@ -120,6 +125,10 @@ CC.options.args = {
         set = function(info, value) CC.db.profile.debug.enable = value end
     }
 }
+
+function CC:RegisterModule(module)
+    CC.RegisteredModules[#CC.RegisteredModules + 1] = module
+end
 
 function CC:OnInitialize()
     self.db = LibStub("AceDB-3.0"):New("CCDB", self.DF)
@@ -201,7 +210,7 @@ function CC:OnInitialize()
             tooltip:AddLine(" ")
             tooltip:AddLine(L["|cffeda55fLeft-Click|r to toggle trainer window."],
                 1, 1, 1)
-             tooltip:AddLine(L["|cffeda55fShift Left-Click|r to toggle crafting window."],
+            tooltip:AddLine(L["|cffeda55fShift Left-Click|r to toggle crafting window."],
                 1, 1, 1)
             tooltip:AddLine(
                 L["|cffeda55fShift Right-Click|r to open addon settings."], 1, 1, 1)
@@ -211,7 +220,7 @@ function CC:OnInitialize()
     })
     LDBIcon:Register("CalCore", calCoreLDB, self.db.global.minimap)
 
-    for _, name in ipairs({ "trainers", "crafting", "farming", "talents" }) do
+    for _, name in ipairs(CC.RegisteredModules) do
         local module = self:GetModule(name, true)
         if module then
             module:SetEnabledState(self.db.profile[name].enable)

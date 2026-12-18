@@ -2,6 +2,8 @@ local CC, L, V, P, G = unpack(select(2, ...))
 local MODNAME = "crafting"
 local TSM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
+CC:RegisterModule(MODNAME)
+
 local activeCraftTask
 local activeCraftCount = 0
 local activeCraftQty = 0
