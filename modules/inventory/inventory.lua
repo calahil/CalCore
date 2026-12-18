@@ -22,10 +22,10 @@ CC.options.args.inventory = {
             type = "toggle",
             name = L["Enable Inventory Module"],
             get = function(info)
-                return CC.db.profile[info[#info]]
+                return CC.db.profile.inventory[info[#info]]
             end,
             set = function(info, value)
-                CC.db.profile[info[#info]] = value
+                CC.db.profile.inventory[info[#info]] = value
                 if value then
                     CC:EnableModule(MODNAME)
                 else

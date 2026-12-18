@@ -15,10 +15,10 @@ CC.options.args.inventory.args.vendor = {
             type = "toggle",
             name = L["Enable Vendor Module"],
             get = function(info)
-                return CC.db.profile[info[#info]]
+                return CC.db.profile.venedor[info[#info]]
             end,
             set = function(info, value)
-                CC.db.profile[info[#info]] = value
+                CC.db.profile.vendor[info[#info]] = value
                 if value then
                     INV:EnableModule(MODNAME)
                 else
