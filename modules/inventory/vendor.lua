@@ -32,50 +32,6 @@ CC.options.args.inventory.args.vendor = {
     }
 }
 
-local function GetMaxBagID()
-    return (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag)
-        or (Constants and Constants.InventoryConstants and Constants.InventoryConstants.NumBagSlots)
-        or NUM_BAG_SLOTS
-        or 4
-end
-
-local function GetItemCountInBags(targetItemID)
-    local count = 0
-
-    for bagID = 0, GetMaxBagID() do
-        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
-            local info = C_Container.GetContainerItemInfo(bagID, slot)
-            if info and info.itemID == targetItemID then
-                count = count + info.stackCount
-            end
-        end
-    end
-    return count
-end
-
-local function FindItemStack(targetItemID)
-     for bagID = 0, GetMaxBagID() do
-        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
-            if C_Container.GetContainerItemID(bagID, slot) == targetItemID then
-                local info = C_Container.GetContainerItemInfo(bagID, slot)
-                if info and not info.isLocked and info.stackCount > 0 then
-                    return bagID, slot, info
-                end
-            end
-        end
-    end
-end
-
-local function FindEmptyBagSlot()
-    for bagID = 0, GetMaxBagID() do
-        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
-            if not C_Container.GetContainerItemID(bagID, slot) then
-                return bagID, slot
-            end
-        end
-    end
-end
-
 local activeRun
 local pendingSale
 local ProcessNextSale
@@ -144,7 +100,7 @@ local function TryPendingSale()
         return
     end
 
-    local currentCount = GetItemCountInBags(sale.itemID)
+    local currentCount = INV:GetItemCountInBags(sale.itemID)
 
     if sale.phase == "awaiting-confirmation" then
         if currentCount <= sale.countBeforeUse - sale.amount then
@@ -205,7 +161,7 @@ local function BeginSale(entry, bagID, slot, info)
         return
     end
 
-    local emptyBag, emptySlot = FindEmptyBagSlot()
+    local emptyBag, emptySlot = INV:FindEmptyBagSlot()
     if not emptyBag then
         StopPendingSale("Vendor sale needs an empty bag slot to split the stack.")
         return
@@ -243,7 +199,7 @@ ProcessNextSale = function()
         if entry.remaining <= 0 then
             activeRun.index = activeRun.index + 1
         else
-            local bagID, slot, info = FindItemStack(entry.itemID)
+            local bagID, slot, info = INV:FindItemStack(entry.itemID)
             if not bagID then
                 print(format(
                     "No unlocked stack found for item %d; remaining allocation kept.",
@@ -299,70 +255,6 @@ local function VendorItems()
 end
 
 hooksecurefunc(C_MerchantFrame, "SellAllJunkItems", VendorItems)
-
-function CalCoreVendorButtonMixin:SellItemByID(targetItemID, totalToSell)
-    if not MerchantFrame or not MerchantFrame:IsShown() then
-        return 0
-    end
-
-    if GetCursorInfo() then
-        ClearCursor()
-    end
-
-    local remaining = totalToSell or math.huge
-    local soldCount = 0
-
-    -- Includes Backpack (0), regular bags (1-4), and Reagent Bag (5 on Retail)
-    local maxBag = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag)
-        or (Constants and Constants.InventoryConstants and Constants.InventoryConstants.NumBagSlots)
-        or NUM_BAG_SLOTS
-        or 4
-
-    for bagID = 0, maxBag do
-        local numSlots = C_Container.GetContainerNumSlots(bagID)
-        for slot = 1, numSlots do
-            if remaining <= 0 then
-                return soldCount
-            end
-
-            local itemID = C_Container.GetContainerItemID(bagID, slot)
-            if itemID == targetItemID then
-                local info = C_Container.GetContainerItemInfo(bagID, slot)
-                if info and not info.isLocked and info.stackCount > 0 then
-                    local sellNow = math.min(info.stackCount, remaining)
-
-                    if sellNow == info.stackCount then
-                        C_Container.UseContainerItem(bagID, slot)
-                    else
-                        local emptyBag, emptySlot = FindEmptyBagSlot(maxBag)
-                        if not emptyBag then
-                            return soldCount
-                        end
-
-                        C_Container.SplitContainerItem(bagID, slot, sellNow)
-                        if not GetCursorInfo() then
-                            return soldCount
-                        end
-
-                        C_Container.PickupContainerItem(emptyBag, emptySlot)
-                        if GetCursorInfo() then
-                            C_Container.PickupContainerItem(bagID, slot)
-                            return soldCount
-                        end
-                        C_Timer.After(2, function()
-                            C_Container.UseContainerItem(emptyBag, emptySlot)
-                        end)
-                    end
-
-                    remaining = remaining - sellNow
-                    soldCount = soldCount + sellNow
-                end
-            end
-        end
-    end
-
-    return soldCount
-end
 
 function CalCoreVendorButtonMixin:OnLoad()
     self:SetSize(28, 28)

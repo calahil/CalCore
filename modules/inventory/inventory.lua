@@ -228,3 +228,47 @@ end
 function INV:OnDisable() end
 
 function INV:RefreshProfile() end
+
+function INV:FindEmptyBagSlot()
+    for bagID = 0, GetMaxBagID() do
+        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
+            if not C_Container.GetContainerItemID(bagID, slot) then
+                return bagID, slot
+            end
+        end
+    end
+end
+
+function INV:GetMaxBagID()
+    return (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag)
+        or (Constants and Constants.InventoryConstants and Constants.InventoryConstants.NumBagSlots)
+        or NUM_BAG_SLOTS
+        or 4
+end
+
+function INV:GetItemCountInBags(targetItemID)
+    local count = 0
+
+    for bagID = 0, GetMaxBagID() do
+        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
+            local info = C_Container.GetContainerItemInfo(bagID, slot)
+            if info and info.itemID == targetItemID then
+                count = count + info.stackCount
+            end
+        end
+    end
+    return count
+end
+
+function INV:FindItemStack(targetItemID)
+     for bagID = 0, GetMaxBagID() do
+        for slot = 1, C_Container.GetContainerNumSlots(bagID) do
+            if C_Container.GetContainerItemID(bagID, slot) == targetItemID then
+                local info = C_Container.GetContainerItemInfo(bagID, slot)
+                if info and not info.isLocked and info.stackCount > 0 then
+                    return bagID, slot, info
+                end
+            end
+        end
+    end
+end
