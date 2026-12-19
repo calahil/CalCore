@@ -24,3 +24,4 @@ modules\farming\farming.lua
 modules\crafting\crafting.lua
 modules\talents\talent_builds.lua
 modules\talents\talents.lua
+modules\classes\hunter.lua

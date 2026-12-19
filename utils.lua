@@ -176,7 +176,7 @@ function CC:BaseFrame(name, size)
     f.btn:SetOnMaximizedCallback(function(self)
         local f = self:GetParent()
         if not f then
-            print("Error: parent frame not found")
+            print(L["|cffffcc00[CalCore]|r Error: parent frame not found"])
             return
         end
 
@@ -189,7 +189,7 @@ function CC:BaseFrame(name, size)
     f.btn:SetOnMinimizedCallback(function(self)
         local f = self:GetParent()
         if not f then
-            print("Error: parent frame not found")
+            print(L["|cffffcc00[CalCore]|r Error: parent frame not found"])
             return
         end
 

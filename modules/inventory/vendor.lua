@@ -76,7 +76,6 @@ local function CompletePendingSale(sale)
         activeRun.index = activeRun.index + 1
     end
 
-    print(format("ItemID: %d Sale confirmed: %d", sale.itemID, sale.amount))
     UpdateButtonState()
     ProcessNextSale()
 end
@@ -239,7 +238,7 @@ local function VendorItems()
 
     local op, reason = INV:BeginOperation(VEN)
     if not op then
-        print("|cffffcc00[CalCore]|r Another inventory operation is already running.")
+        print(L["|cffffcc00[CalCore]|r Another inventory operation is already running."])
         return
     end
 

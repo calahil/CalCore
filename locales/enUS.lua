@@ -8,6 +8,9 @@ L["Welcome to |cff0070deCalCore|r "] = true
 L["A suite of leveling and profession tools."] = true
 L["Debug Mode"] = true
 
+--Util
+L["|cff00ff00[CalCore]|r Error: parent frame not found"] = true
+
 --Inventory Module
 L["Inventory Module"] = true
 L["Enable Inventory Module"] = true
@@ -28,7 +31,7 @@ L["Mail"] = true
 --Inventory: Vendor Module
 L["Vendor Module"] = true
 L["Enable Vendor Module"] = true
-
+L["|cffffcc00[CalCore]|r Another inventory operation is already running."] = true
 
 --Trainer Module
 L["CalCore Trainer Window"] = true
@@ -78,17 +81,17 @@ L["Crafted %s (%d/%d)"] = true
 L["You already added this Crafting task."] = true
 L["Crafting Task Added!"] = true
 L["Crafting Task Completed!"] = true
-L["CalCore: Quantity input is unavailable for this recipe."] = true
-L["CalCore: No crafts are currently available."] = true
-L["CalCore: This task is missing a valid recipe ID or quantity."] = true
-L["CalCore: Could not open that recipe. Check that you have learned it."] = true
-L["CalCore: Select a recipe before adding it to the task list."] = true
-L["CalCore: Quantity input is unavailable for this recipe."] = true
-L["CalCore: Could not determine the craftable quantity."] = true
-L["CalCore: No crafts are currently available."] = true
-L["CalCore: Set quantity to %d; only that many crafts are currently available."] = true
-L["CalCore: This task is missing a valid recipe ID or quantity."] = true
-L["CalCore: Could not open that recipe. Check that you have learned it."] = true
+L["|cffffcc00[CalCore]|r Quantity input is unavailable for this recipe."] = true
+L["|cffffcc00[CalCore]|r No crafts are currently available."] = true
+L["|cffffcc00[CalCore]|r This task is missing a valid recipe ID or quantity."] = true
+L["|cffffcc00[CalCore]|r Could not open that recipe. Check that you have learned it."] = true
+L["|cffffcc00[CalCore]|r Select a recipe before adding it to the task list."] = true
+L["|cffffcc00[CalCore]|r Quantity input is unavailable for this recipe."] = true
+L["|cffffcc00[CalCore]|r Could not determine the craftable quantity."] = true
+L["|cffffcc00[CalCore]|r No crafts are currently available."] = true
+L["|cffffcc00[CalCore]|r Set quantity to %d; only that many crafts are currently available."] = true
+L["|cffffcc00[CalCore]|r This task is missing a valid recipe ID or quantity."] = true
+L["|cffffcc00[CalCore]|r Could not open that recipe. Check that you have learned it."] = true
 L["|cffeda55fLeft-Click|r to craft item(s)."] = true
 L["Queue"] = true
 L["Farming suggestions for %s"] = true
@@ -172,3 +175,4 @@ L["Enable Talent Build Guide"] = true
 L["Build"] = true
 L["No builds available for this class."] = true
 L["Unable to select that talent in the talent tree."] = true
+L["Could not find talent background atlas: "] = true

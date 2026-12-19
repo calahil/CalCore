@@ -311,7 +311,7 @@ end
 local function SetTrainerWaypoint(data)
     local trainer, mapID = FindClosestTrainer(data.category)
     if not trainer then
-        print(L["|cff00ff00[CalCore]|r No matching trainer for %s in this city."], FormatCategory(data.category))
+        print(format(L["|cff00ff00[CalCore]|r No matching trainer for %s in this city."], FormatCategory(data.category)))
         return
     end
 
@@ -481,13 +481,13 @@ trainerWatcher:SetScript("OnEvent", function(self, event, ...)
     if not TM:IsEnabled() or not CC.classTrainerDB or not CC.profTrainerDB then
         return
     end
-    print(event)if event == "TRAINER_CLOSED" then
+
+    if event == "TRAINER_CLOSED" then
         trainerWatcher.askedUser = false
         return
     end
 
     if ClassTrainerFrame and event == "TRAINER_SHOW" or "TRAINER_UPDATE" then
-        print("Show/Update Count:", tostring(trainerWatcher.askedUser))
         if trainerWatcher.askedUser then
             return
         end

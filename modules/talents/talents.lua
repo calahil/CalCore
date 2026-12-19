@@ -457,7 +457,7 @@ local function UpdateBG(panel_input, build)
     local info = C_Texture.GetAtlasInfo(atlasName)
 
     if not info then
-        CC:Print("Could not find talent background atlas: " .. atlasName)
+        CC:Print(L["Could not find talent background atlas: "] .. atlasName)
         return
     end
 

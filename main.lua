@@ -79,11 +79,13 @@ CC.DF["profile"] = {
     memos = {},
     tasks = {},
     vendor = { enable = true },
+    mail = { enable = true },
     inventory = {
         enable = true,
         items = {}
     }
 }
+
 CC.DF["global"] = {
     minimap = { hide = false },
     farming = {
@@ -97,6 +99,7 @@ CC.DF["global"] = {
     },
     trainer_spells = {}
 }
+
 CC.privateVars = {}
 CC.privateVars["profile"] = {} -- Defaults
 

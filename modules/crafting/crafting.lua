@@ -281,19 +281,16 @@ local function SetupProfessionQueueControls()
         local qty = GetQuantity()
         local details = GetSelectedRecipeDetails() -- From previous step
         if not details then
-            print(L["CalCore: Select a recipe before adding it to the task list."])
+            print(L["|cffffcc00[CalCore]|r Select a recipe before adding it to the task list."])
             return
         end
         local mats = {}
 
-        print(string.format("Queued %dx %s", qty, details.recipeName))
         for i, r in ipairs(details.reagents) do
             local totalNeeded = r.count * qty
             local collected = r.itemID and
                                   C_Item.GetItemCount(r.itemID, true, false,
                                                       true) or 0
-            print(string.format("  - %dx %s (ID: %d)", totalNeeded, r.name,
-                                r.itemID or 0))
             mats[i] = {
                 ["name"] = r.name,
                 ["itemID"] = r.itemID or 0,
@@ -352,7 +349,7 @@ craftEvents:SetScript("OnEvent", function(_, _, unit, _, spellID)
         RemoveCraftTask(task) -- already announces completion
     else
         local link = C_Spell.GetSpellLink(task.recipeID) or task.category
-        print(("Crafted %s (%d/%d)"):format(link, activeCraftCount,
+        print(("|cffffcc00[CalCore]|r Crafted %s (%d/%d)"):format(link, activeCraftCount,
                                             activeCraftQty))
     end
 end)
@@ -382,20 +379,20 @@ local function TryCraftPendingRecipe(pending)
     local quantityInput = page.CreateMultipleInputBox
     if not quantityInput or not quantityInput:IsShown() or
         not quantityInput:IsEnabled() then
-        print(L["CalCore: Quantity input is unavailable for this recipe."])
+        print(L["|cffffcc00[CalCore]|r Quantity input is unavailable for this recipe."])
         return
     end
 
     local requestedQty = math.floor(pending.craftQty)
     local maxQty = page:GetCraftableCount()
     if type(maxQty) ~= "number" then
-        print(L["CalCore: Could not determine the craftable quantity."])
+        print(L["|cffffcc00[CalCore]|r Could not determine the craftable quantity."])
         return
     end
     local appliedQty = math.min(requestedQty, maxQty)
 
     if appliedQty < 1 then
-        print(L["CalCore: No crafts are currently available."])
+        print(L["|cffffcc00[CalCore]|r No crafts are currently available."])
         return
     end
 
@@ -403,7 +400,7 @@ local function TryCraftPendingRecipe(pending)
 
     if appliedQty < requestedQty then
         print(
-            (L["CalCore: Set quantity to %d; only that many crafts are currently available."]):format(
+            (L["|cffffcc00[CalCore]|r Set quantity to %d; only that many crafts are currently available."]):format(
                 appliedQty))
     end
 
@@ -430,7 +427,7 @@ local function CraftItem(data)
 
     if type(data.recipeID) ~= "number" or type(data.craftQty) ~= "number" or
         data.craftQty < 1 then
-        print(L["CalCore: This task is missing a valid recipe ID or quantity."])
+        print(L["|cffffcc00[CalCore]|r This task is missing a valid recipe ID or quantity."])
         return
     end
 
@@ -468,7 +465,7 @@ local function CraftItem(data)
 
         FinishPendingCraft(pending)
         print(
-            L["CalCore: Could not open that recipe. Check that you have learned it."])
+            L["|cffffcc00[CalCore]|r Could not open that recipe. Check that you have learned it."])
     end)
 end
 
