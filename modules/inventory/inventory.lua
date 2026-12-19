@@ -7,10 +7,10 @@ INV.RegisteredModules = {}
 CC:RegisterModule(MODNAME)
 
 local ACTIONS = {
-    { key = "AUCTION", label = L["Auction"],        icon = 133784, color = "ffffd100" },  -- Gold Coin
-    { key = "VENDOR",  label = L["Vendor"],         icon = 133789, color = "ffeda55f" },  -- Copper Coin
-    { key = "BANK",    label = L["Bank / Warband"], icon = 132594, color = "ff69ccf0" },  -- Chest
-    { key = "MAIL",    label = L["Mail"],           icon = 133468, color = "ff00ff96" },  -- Letter/Envelope
+    { key = "AUCTION", label = L["Auction"],        icon = 133784, color = "ffffd100" }, -- Gold Coin
+    { key = "VENDOR",  label = L["Vendor"],         icon = 133789, color = "ffeda55f" }, -- Copper Coin
+    { key = "BANK",    label = L["Bank / Warband"], icon = 132594, color = "ff69ccf0" }, -- Chest
+    { key = "MAIL",    label = L["Mail"],           icon = 133468, color = "ff00ff96" }, -- Letter/Envelope
 }
 
 CC.options.args.inventory = {
@@ -68,7 +68,8 @@ StaticPopupDialogs["CALCORE_INVENTORY_COUNT_POPUP"] = {
     maxLetters = 5,
     OnShow = function(self, data)
         -- Pre-fill with existing allocation if set, otherwise remaining unallocated bag count
-        local existing = CC.db.profile.inventory.items[data.itemID] and CC.db.profile.inventory.items[data.itemID][data.actionKey]
+        local existing = CC.db.profile.inventory.items[data.itemID] and
+            CC.db.profile.inventory.items[data.itemID][data.actionKey]
         local defaultVal = existing or data.defaultCount or data.totalInBags
         self.EditBox:SetNumber(defaultVal)
         self.EditBox:HighlightText()
@@ -115,7 +116,8 @@ local function OpenRouterContextMenu(itemID, itemLink)
         rootDescription:CreateTitle(itemLink)
 
         for _, action in ipairs(ACTIONS) do
-            local currentQty = CC.db.profile.inventory.items[itemID] and CC.db.profile.inventory.items[itemID][action.key]
+            local currentQty = CC.db.profile.inventory.items[itemID] and
+                CC.db.profile.inventory.items[itemID][action.key]
             local labelText = format(L["|T%d:14:14:0:0|t |c%s%s|r"], action.icon, action.color, action.label)
             if currentQty then
                 labelText = labelText .. format(L[" |cffffffff(%d)|r"], currentQty)
@@ -225,12 +227,17 @@ function INV:OnEnable()
     Initialize()
 end
 
-function INV:OnDisable() end
+function INV:OnDisable()
+    local operation = self.activeOperation
+    if operation then
+        self:EndOperation(operation)
+    end
+end
 
 function INV:RefreshProfile() end
 
 function INV:FindEmptyBagSlot()
-    for bagID = 0, GetMaxBagID() do
+    for bagID = 0, INV:GetMaxBagID() do
         for slot = 1, C_Container.GetContainerNumSlots(bagID) do
             if not C_Container.GetContainerItemID(bagID, slot) then
                 return bagID, slot
@@ -247,9 +254,13 @@ function INV:GetMaxBagID()
 end
 
 function INV:GetItemCountInBags(targetItemID)
-    local count = 0
+    targetItemID = tonumber(targetItemID)
+    if not targetItemID then
+        return 0
+    end
 
-    for bagID = 0, GetMaxBagID() do
+    local count = 0
+    for bagID = 0, INV:GetMaxBagID() do
         for slot = 1, C_Container.GetContainerNumSlots(bagID) do
             local info = C_Container.GetContainerItemInfo(bagID, slot)
             if info and info.itemID == targetItemID then
@@ -261,14 +272,109 @@ function INV:GetItemCountInBags(targetItemID)
 end
 
 function INV:FindItemStack(targetItemID)
-     for bagID = 0, GetMaxBagID() do
+    targetItemID = tonumber(targetItemID)
+    if not targetItemID then
+        return 0
+    end
+
+    for bagID = 0, INV:GetMaxBagID() do
         for slot = 1, C_Container.GetContainerNumSlots(bagID) do
-            if C_Container.GetContainerItemID(bagID, slot) == targetItemID then
-                local info = C_Container.GetContainerItemInfo(bagID, slot)
-                if info and not info.isLocked and info.stackCount > 0 then
-                    return bagID, slot, info
-                end
+            local info = C_Container.GetContainerItemInfo(bagID, slot)
+            if info
+                and info.itemID == targetItemID
+                and not info.isLocked
+                and info.stackCount > 0
+            then
+                return bagID, slot, info
             end
         end
     end
+end
+
+function INV:GetAllocation(itemID, action)
+    local items = CC.db.profile.inventory.items
+    local entry = items[itemID] or items[tostring(itemdID)]
+    return entry and (tonumber(entry[action]) or 0) or 0
+end
+
+function INV:ConsumeAllocation(itemID, action, amount)
+     amount = tonumber(amount)
+    if not amount or amount <= 0 then
+        return false
+    end
+
+    local items = CC.db.profile.inventory.items
+    local key = items[itemID] and itemID or tostring(itemID)
+    local entry = items[key]
+    if not entry then
+        return false
+    end
+
+    local remaining = math.max(0, (tonumber(entry[action]) or 0) - amount)
+    entry[action] = remaining > 0 and remaining or nil
+
+    if not next(entry) then
+        items[key] = nil
+    end
+
+    return true
+end
+
+-- Transaction Coordinator
+function INV:BeginOperation(owner, onTimeout)
+    if self.activeOperation then
+        return nil, "busy"
+    end
+
+    local operation = { owner = owner }
+    self.activeOperation = operation
+
+    return operation
+end
+
+function INV:IsCurrentOperation(operation)
+    return operation ~= nil and self.activeOperation == operation
+end
+
+function INV:ArmOperationTimeout(operation, seconds, callback)
+    if not self:IsCurrentOperation(operation) then
+        return false
+    end
+
+    if operation.timeout then
+        operation.timeout:Cancel()
+        operation.timeout = nil
+    end
+
+    operation.timeout = C_Timer.NewTimer(seconds, function()
+        operation.timeout = nil
+        if self:IsCurrentOperation(operation) then
+            callback(operation)
+        end
+    end)
+
+    return true
+end
+
+function INV:ClearOperationTimeout(operation, seconds, callback)
+    if not self:IsCurrentOperation(operation) then
+        return false
+    end
+
+    if operation.timeout then
+        operation.timeout:Cancel()
+        operation.timeout = nil
+    end
+
+    return true
+end
+
+function INV:EndOperation(operation)
+    if not self:IsCurrentOperation(operation) then
+        return false
+    end
+
+    self:ClearOperationTimeout(operation)
+    self.activeOperation = nil
+    return true
 end

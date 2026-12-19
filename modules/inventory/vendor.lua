@@ -18,7 +18,7 @@ CC.options.args.inventory.args.vendor = {
             type = "toggle",
             name = L["Enable Vendor Module"],
             get = function(info)
-                return CC.db.profile.venedor[info[#info]]
+                return CC.db.profile.vendor[info[#info]]
             end,
             set = function(info, value)
                 CC.db.profile.vendor[info[#info]] = value
@@ -34,6 +34,7 @@ CC.options.args.inventory.args.vendor = {
 
 local activeRun
 local pendingSale
+local operation
 local ProcessNextSale
 
 local function UpdateButtonState()
@@ -42,61 +43,47 @@ local function UpdateButtonState()
     end
 end
 
-local function StopPendingSale(message)
-    local sale = pendingSale
-    if not sale then
-        return
-    end
+local function StopRun(message)
+    local op = operation
 
+    activeRun = nil
     pendingSale = nil
-    if sale.timeout then
-        sale.timeout:Cancel()
+    operation = nil
+
+    if op then
+        INV:EndOperation(op)
     end
 
     if message then
         print(message)
     end
 
-    activeRun = nil
     UpdateButtonState()
 end
 
 local function CompletePendingSale(sale)
-    if pendingSale ~= sale then
+    if pendingSale ~= sale or not INV:IsCurrentOperation(operation) then
         return
     end
 
+    INV:ClearOperationTimeout(operation)
     pendingSale = nil
-    if sale.timeout then
-        sale.timeout:Cancel()
-    end
 
-    local items = CC.db.profile.inventory.items
-    local actions = items[sale.entry.key]
-    if actions then
-        local allocated = tonumber(actions.VENDOR) or 0
-        local left = math.max(0, allocated - sale.amount)
-        actions.VENDOR = left > 0 and left or nil
-
-        if not next(actions) then
-            items[sale.entry.key] = nil
-        end
-    end
-
+    INV:ConsumeAllocation(sale.itemID, "VENDOR", sale.amount)
     sale.entry.remaining = math.max(0, sale.entry.remaining - sale.amount)
-    print(format("ItemID: %d Sale confirmed: %d", sale.itemID, sale.amount))
 
     if sale.entry.remaining == 0 then
         activeRun.index = activeRun.index + 1
     end
 
+    print(format("ItemID: %d Sale confirmed: %d", sale.itemID, sale.amount))
     UpdateButtonState()
     ProcessNextSale()
 end
 
 local function TryPendingSale()
     local sale = pendingSale
-    if not sale then
+    if not sale or not INV:IsCurrentOperation(operation) then
         return
     end
 
@@ -127,6 +114,13 @@ local function TryPendingSale()
 
     sale.countBeforeUse = currentCount
     sale.phase = "awaiting-confirmation"
+    INV:ArmOperationTimeout(operation, 15, function()
+        if pendingSale == sale then
+            StopRun(format(
+                "Vendor sale timed out for item %d; allocation was kept.", sale.itemID
+            ))
+        end
+    end)
     C_Container.UseContainerItem(sale.bag, sale.slot)
 end
 
@@ -147,9 +141,9 @@ local function BeginSale(entry, bagID, slot, info)
     }
 
     pendingSale = sale
-    sale.timeout = C_Timer.NewTimer(15, function()
+    INV:ArmOperationTimeout(operation, 15, function()
         if pendingSale == sale then
-            StopPendingSale(format(
+            StopRun(format(
                 "Vendor sale timed out for item %d; allocation was kept.",
                 sale.itemID
             ))
@@ -163,7 +157,7 @@ local function BeginSale(entry, bagID, slot, info)
 
     local emptyBag, emptySlot = INV:FindEmptyBagSlot()
     if not emptyBag then
-        StopPendingSale("Vendor sale needs an empty bag slot to split the stack.")
+        StopRun("Vendor sale needs an empty bag slot to split the stack.")
         return
     end
 
@@ -172,27 +166,26 @@ local function BeginSale(entry, bagID, slot, info)
 
     C_Container.SplitContainerItem(bagID, slot, amount)
     if not GetCursorInfo() then
-        StopPendingSale(format("Could not split item %d.", sale.itemID))
+        StopRun(format("Could not split item %d.", sale.itemID))
         return
     end
 
     C_Container.PickupContainerItem(emptyBag, emptySlot)
     if GetCursorInfo() then
         C_Container.PickupContainerItem(bagID, slot)
-        StopPendingSale(format("Could not stage item %d for sale.", sale.itemID))
+        StopRun(format("Could not stage item %d for sale.", sale.itemID))
     end
 end
 
 ProcessNextSale = function()
-    if pendingSale or not activeRun then
+    if pendingSale or not activeRun or not INV:IsCurrentOperation(operation) then
         return
     end
 
     while activeRun do
         local entry = activeRun.entries[activeRun.index]
         if not entry then
-            activeRun = nil
-            UpdateButtonState()
+            StopRun("|cff00ff00[CalCore]|r Vendor queue complete.")
             return
         end
 
@@ -202,7 +195,7 @@ ProcessNextSale = function()
             local bagID, slot, info = INV:FindItemStack(entry.itemID)
             if not bagID then
                 print(format(
-                    "No unlocked stack found for item %d; remaining allocation kept.",
+                    "No unlocked stack found for item %d; allocation kept.",
                     entry.itemID
                 ))
                 activeRun.index = activeRun.index + 1
@@ -215,37 +208,42 @@ ProcessNextSale = function()
 end
 
 local function VendorItems()
-    if activeRun or pendingSale then
-        return
-    end
-
-    if not MerchantFrame
+    if operation
+        or not MerchantFrame
         or not MerchantFrame:IsShown()
         or MerchantFrame.selectedTab ~= 1
     then
         return
     end
 
-    local items = CC.db.profile.inventory.items
     local entries = {}
-
-    for key, actions in pairs(items or {}) do
+    for key, actions in pairs(CC.db.profile.inventory.items or {}) do
         local itemID = tonumber(key)
-        local amount = tonumber(actions.VENDOR) or 0
+        local amount = itemID and INV:GetAllocation(itemID, "VENDOR") or 0
 
         if itemID and amount > 0 then
             entries[#entries + 1] = {
-                key = key,
                 itemID = itemID,
                 remaining = amount,
             }
         end
     end
 
+    table.sort(entries, function(a, b)
+        return a.itemID < b.itemID  
+    end)
+
     if #entries == 0 then
         return
     end
 
+    local op, reason = INV:BeginOperation(VEN)
+    if not op then
+        print("|cffffcc00[CalCore]|r Another inventory operation is already running.")
+        return
+    end
+
+    operation = op
     activeRun = {
         entries = entries,
         index = 1,
@@ -296,12 +294,12 @@ end
 function CalCoreVendorButtonMixin:UpdateState(vendorList)
     local isEnabled = false
 
-        for _, actions in pairs(vendorList or {}) do
-            if (tonumber(actions.VENDOR) or 0) > 0 then
-                isEnabled = true
-                break
-            end
+    for _, actions in pairs(vendorList or {}) do
+        if (tonumber(actions.VENDOR) or 0) > 0 then
+            isEnabled = true
+            break
         end
+    end
 
     self:SetEnabled(isEnabled)
 
@@ -329,6 +327,10 @@ end
 
 function VEN:OnEnable() Initialize() end
 
-function VEN:OnDisable() end
+function VEN:OnDisable()
+    if operation and operation.owner == VEN then
+        StopRun("Vendor operation stopped; unconfirmed allocations were kept.")
+    end
+end
 
 function VEN:RefreshProfile() end
