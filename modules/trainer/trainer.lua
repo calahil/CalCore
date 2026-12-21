@@ -124,7 +124,7 @@ StaticPopupDialogs["CALCORE_TRAINER_BOOK_ADDMEMO"] = {
 }
 
 StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
-    text = L["Buy all %s available spells?"],
+    text = L["Buy all\n%s\navailable spells?"],
     button1 = ACCEPT,
     button2 = CANCEL,
     hasMoneyFrame = 1,
@@ -152,7 +152,7 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASE"] = {
 }
 
 StaticPopupDialogs["CALCORE_TRAINER_PURCHASED"] = {
-    text = L["You bought %s available spells for:"],
+    text = L["You bought\n%s\navailable spells for:"],
     button1 = OKAY,
     hasMoneyFrame = 1,
     OnShow = function(self, data)
@@ -443,7 +443,7 @@ local function GetServices()
     local totalCost = 0
     local count = 0
     local spells = {}
-
+    
     for i = 1, GetNumTrainerServices() do
         local name, category, icon, rank = GetTrainerServiceInfo(i)
         if category == "available" then
@@ -461,7 +461,7 @@ local function GetServices()
     BuildClassSpellDB()
 
     if table.count(spells) == 0 then
-        StaticPopup_Show("CALCORE_INFO_DIALOG", "There are no spells to learn.")
+        StaticPopup_Show("CALCORE_INFO_DIALOG", L["There are no spells to learn."])
         return
     end
 
@@ -472,6 +472,14 @@ local function GetServices()
     }
 
     StaticPopup_Show("CALCORE_TRAINER_PURCHASE", count, nil, basket)
+end
+
+local function IsPlayerTrainer()
+    if not ClassTrainerFrame or not ClassTrainerFrame:IsShown() then
+        return false
+    end
+
+    return ClassTrainerFrame.money and ClassTrainerFrame.money:IsShown()
 end
 
 local trainerWatcher = CreateFrame("Frame")
@@ -487,10 +495,11 @@ trainerWatcher:SetScript("OnEvent", function(self, event, ...)
         return
     end
 
-    if ClassTrainerFrame and event == "TRAINER_SHOW" or "TRAINER_UPDATE" then
+    if ClassTrainerFrame and (event == "TRAINER_SHOW" or "TRAINER_UPDATE") then
         if trainerWatcher.askedUser then
             return
         end
+       if not IsPlayerTrainer() then return end
         trainerWatcher.askedUser = true
         C_Timer.After(2, GetServices)
     end

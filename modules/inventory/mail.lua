@@ -15,10 +15,10 @@ CC.options.args.inventory.args.mail = {
             order = 0,
             type = "toggle",
             name = "Enable Mail Module",
-            get = function()
+            get = function(info)
                 return CC.db.profile.mail[info[#info]]
             end,
-            set = function(_, value)
+            set = function(info, value)
                 CC.db.profile.mail[info[#info]] = value
                 if value then
                     INV:EnableModule(MODNAME)
@@ -31,14 +31,30 @@ CC.options.args.inventory.args.mail = {
             order = 1,
             type = "input",
             name = "Default recipient",
-            get = function()
+            get = function(info)
                 return CC.db.profile.mail[info[#info]] or ""
             end,
-            set = function(_, value)
+            set = function(info, value)
                 CC.db.profile.mail[info[#info]] = strtrim(value or "")
             end,
         },
     },
+}
+
+StaticPopupDialogs["CALCORE_MAIL"] = {
+    text = "Do you want to mail the\n%s items\nin your Mail Queue?",
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function(self, data, data2)
+        MAIL:StartSending()
+    end,
+    OnCancel = function(self, data, reason)
+        if reason == "clicked" then return end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3 -- Helps prevent UI taint with Blizzard popups
 }
 
 local function GetAttachedCount()
@@ -102,50 +118,6 @@ function MAIL:FindMailableStack(itemID)
             end
         end
     end
-end
-
-function MAIL:UpdateButtonState()
-    if not self.button then
-        return
-    end
-
-    local enabled = false
-    for key, actions in pairs(CC.db.profile.inventory.items or {}) do
-        local itemID = tonumber(key)
-        if itemID
-            and INV:GetAllocation(itemID, "MAIL") > 0
-            and self:GetMailableCount(itemID) > 0
-        then
-            enabled = true
-            break
-        end
-    end
-
-    self.button:SetEnabled(enabled)
-    self.button.Icon:SetDesaturated(not enabled)
-    self.button.Icon:SetAlpha(enabled and 1 or 0.5)
-end
-
-function MAIL:CreateButton()
-    if self.button or not SendMailFrame then
-        return
-    end
-
-    local button = CreateFrame("Button", "CalCoreMailButton", SendMailFrame, "UIPanelButtonTemplate")
-    button:SetSize(120, 22)
-    button:SetPoint("BOTTOMRIGHT", SendMailFrame, "BOTTOMRIGHT", -12, 12)
-    button:SetText("Send Allocated")
-    button:SetScript("OnClick", function()
-        MAIL:StartSending()
-    end)
-
-    button.Icon = button:CreateTexture(nil, "ARTWORK")
-    button.Icon:SetTexture("Interface\\Icons\\INV_Letter_15")
-    button.Icon:SetSize(16, 16)
-    button.Icon:SetPoint("LEFT", button, "LEFT", 5, 0)
-
-    self.button = button
-    self:UpdateButtonState()
 end
 
 function MAIL:BuildQueue()
@@ -446,6 +418,9 @@ function MAIL:OnDisable()
 end
 
 function MAIL:OnMailShow()
-    self:CreateButton()
-    self:UpdateButtonState()
+
+    local counts = INV:GetAllocationCounts()
+    if counts.MAIL > 0 then
+        StaticPopup_Show("CALCORE_MAIL", tostring(counts.MAIL))
+    end
 end

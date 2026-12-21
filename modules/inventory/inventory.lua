@@ -291,9 +291,29 @@ function INV:FindItemStack(targetItemID)
     end
 end
 
+function INV:GetAllocationCounts()
+    local counts = {}
+
+    for _, action in ipairs(ACTIONS) do
+        counts[action.key] = 0
+    end
+
+    for _, allocations in pairs(CC.db.profile.inventory.items or {}) do
+        if type(allocations) == "table" then
+            for actionKey in pairs(counts) do
+                if (tonumber(allocations[actionKey]) or 0) > 0 then
+                    counts[actionKey] = counts[actionKey] + 1
+                end
+            end
+        end
+    end
+
+    return counts
+end
+
 function INV:GetAllocation(itemID, action)
     local items = CC.db.profile.inventory.items
-    local entry = items[itemID] or items[tostring(itemdID)]
+    local entry = items[itemID] or items[tostring(itemID)]
     return entry and (tonumber(entry[action]) or 0) or 0
 end
 
