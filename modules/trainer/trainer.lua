@@ -8,6 +8,7 @@ CC:RegisterModule(MODNAME)
 
 local TomTom = _G["TomTom"]
 local HBDPins = _G["HBDPins"]
+local lastTrainerMapID
 
 local GetBestMapForUnit = C_Map.GetBestMapForUnit
 
@@ -47,10 +48,36 @@ local function UpdateTrainerFrameVisibility()
     if not frame or not frame.db then return end
 
     local mapID = GetBestMapForUnit("player")
-    local hasTrainers = mapID and
-        ((CC.profTrainerDB and CC.profTrainerDB[mapID]) or
-            (CC.classTrainerDB and CC.classTrainerDB[mapID]))
-    if hasTrainers and frame.db:GetSize() > 0 then
+    local hasMemoTrainer = false
+
+    if mapID then
+        local profList = CC.profTrainerDB and CC.profTrainerDB[mapID]
+        local classList = CC.classTrainerDB and CC.classTrainerDB[mapID]
+
+        for _, memo in ipairs(CC.db.profile.memos) do
+            if profList then
+                for _, trainer in ipairs(profList) do
+                    if trainer.prof == memo.category then
+                        hasMemoTrainer = true
+                        break
+                    end
+                end
+            end
+
+            if not hasMemoTrainer and classList then
+                for _, trainer in ipairs(classList) do
+                    if trainer.class == memo.category then
+                        hasMemoTrainer = true
+                        break
+                    end
+                end
+            end
+
+            if hasMemoTrainer then break end
+        end
+    end
+
+    if hasMemoTrainer and frame.db:GetSize() > 0 then
         CC:MinMax(frame, true)
     else
         CC:MinMax(frame, false)
@@ -765,15 +792,11 @@ local function Initialize()
 end
 
 local function OnZoneChanged(self, event, ...)
-    local zone = GetZoneText()
-    local subzone = GetSubZoneText()
-    local bindLocation = GetBindLocation()
-    UpdateTrainerFrameVisibility()
+    local mapID = GetBestMapForUnit("player")
+    if mapID == lastTrainerMapID then return end
 
-    --[[ Compare against both subzone and main zone (e.g. "Trade District" or "Stormwind City") ]]
-    if bindLocation == subzone or (subzone == "" and bindLocation == zone) then
-        CC:Yell(CC.db.profile.trainers.message)
-    end
+    lastTrainerMapID = mapID
+    UpdateTrainerFrameVisibility()
 end
 
 local function OnLevelChanged(self, event, ...)
@@ -802,6 +825,7 @@ function TM:OnEnable()
     trainerWatcher:RegisterEvent("TRAINER_SHOW")
     trainerWatcher:RegisterEvent("TRAINER_UPDATE")
     trainerWatcher:RegisterEvent("TRAINER_CLOSED")
+    lastTrainerMapID = GetBestMapForUnit("player")
     UpdateTrainerFrameVisibility()
 end
 

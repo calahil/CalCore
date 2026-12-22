@@ -48,7 +48,7 @@ L["|cffff0000[CalCore]|r [%s] Operation stopped; unconfirmed allocations were ke
 L["|cff00ff00[CalCore]|r [%s] Queue complete."] = true
 
 --Inventory: Vendor Module
-
+L["Sell all the items in your Vendor list."] = true
 
 --Inventory: Bank Module
 L["Deposit all the items in your Bank list."] = true
@@ -205,6 +205,7 @@ L["Can not do that while in combat"] = true
 
 --Talents
 L["Build"] = true
+L["Talent Build Guide"] = true
 L["No builds available for this class."] = true
 L["|cffffcc00[CalCore]|r Unable to select that talent in the talent tree."] = true
 L["|cffffcc00[CalCore]|r Could not find talent background atlas: "] = true

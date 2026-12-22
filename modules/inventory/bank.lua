@@ -34,8 +34,8 @@ local operation
 local ProcessNextMove
 
 local function UpdateButtonState()
-    if VEN.button then
-        VEN.button:UpdateState(CC.db.profile.inventory.items)
+    if BANK.button then
+        BANK.button:UpdateState(CC.db.profile.inventory.items)
     end
 end
 

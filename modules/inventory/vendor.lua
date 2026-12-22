@@ -169,7 +169,7 @@ ProcessNextSale = function()
     while activeRun do
         local entry = activeRun.entries[activeRun.index]
         if not entry then
-            StopRun("|cff00ff00[CalCore]|r [%s] Queue complete.")
+            StopRun(format(L["|cff00ff00[CalCore]|r [%s] Queue complete."], PROPER))
             return
         end
 
