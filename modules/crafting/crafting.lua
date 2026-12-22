@@ -1,5 +1,7 @@
 local CC, L, V, P, G = unpack(select(2, ...))
-local MODNAME = "crafting"
+local PROPER = L["Crafting"]
+local MODNAME = string.lower(PROPER)
+
 local TSM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
 CC:RegisterModule(MODNAME)
@@ -24,28 +26,7 @@ StaticPopupDialogs["CALCORE_FARM_ADVICE"] = {
     preferredIndex = 3
 }
 
-CC.options.args.crafting = {
-        type = "group",
-        name = L["Crafting Module"],
-        args = {
-            enable = {
-                order = 0,
-                type = "toggle",
-                name = L["Enable Crafting Module"],
-                get = function(info)
-                    return CC.db.profile.crafting[info[#info]]
-                end,
-                set = function(info, value)
-                    CC.db.profile.crafting[info[#info]] = value
-                    if value then
-                        CC:EnableModule(MODNAME)
-                    else
-                        CC:DisableModule(MODNAME)
-                    end
-                end
-            }
-        }
-    }
+CC:ConfigBuilder(PROPER)
 
 local function InsertCraftTask(provider, task)
     local parentData = {

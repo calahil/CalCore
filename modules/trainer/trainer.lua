@@ -1,5 +1,7 @@
 local CC, L, V, P, G = unpack(select(2, ...))
-local MODNAME = "trainers"
+local PROPER = L["Trainers"]
+local MODNAME = string.lower(PROPER)
+
 local TM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
 CC:RegisterModule(MODNAME)
@@ -76,7 +78,7 @@ end
 
 
 StaticPopupDialogs["CALCORE_TRAINER_LEVEL_ADDMEMO"] = {
-    text = L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"],
+    text = L["You just leveled up and have spells to learn!\nDo you want to set a reminder to see a trainer?"],
     button1 = YES,
     button2 = NO,
     OnAccept = function(self, data, data2)
@@ -166,49 +168,31 @@ StaticPopupDialogs["CALCORE_TRAINER_PURCHASED"] = {
 
 CC.trainerButtons = {}
 
-CC.options.args.trainers = {
-    type = "group",
-    name = L["Trainer Module"],
-    args = {
-        enable = {
-            order = 0,
-            type = "toggle",
-            name = L["Enable Trainer Module"],
-            get = function(info)
-                return CC.db.profile.trainers[info[#info]]
-            end,
-            set = function(info, value)
-                CC.db.profile.trainers[info[#info]] = value
-                if value then
-                    CC:EnableModule(MODNAME)
-                else
-                    CC:DisableModule(MODNAME)
-                end
-            end
-        },
-        msg = {
-            type = "input",
-            name = L["Message"],
-            desc = L["The message to be displayed when you get home."],
-            usage = L["<Your Message>"],
-            get = function() return CC.db.profile.trainers.message end,
-            set = function(info, value)
-                CC.db.profile.trainers.message = value
-            end
-        },
-        showOnScreen = {
-            type = "toggle",
-            name = L["Show on Screen"],
-            desc = L["Whether to show the message on screen or in chat when you get home."],
-            get = function(info)
-                return CC.db.profile.trainers[info[#info]]
-            end,
-            set = function(info, value)
-                CC.db.profile.trainers[info[#info]] = value
-            end
-        }
+local config = {
+    msg = {
+        type = "input",
+        name = L["Message"],
+        desc = L["The message to be displayed when you get home."],
+        usage = L["<Your Message>"],
+        get = function() return CC.db.profile.trainers.message end,
+        set = function(info, value)
+            CC.db.profile.trainers.message = value
+        end
+    },
+    showOnScreen = {
+        type = "toggle",
+        name = L["Show on Screen"],
+        desc = L["Whether to show the message on screen or in chat when you get home."],
+        get = function(info)
+            return CC.db.profile.trainers[info[#info]]
+        end,
+        set = function(info, value)
+            CC.db.profile.trainers[info[#info]] = value
+        end
     }
 }
+
+CC:ConfigBuilder(PROPER, config)
 
 local function DecodeCoord(coord)
     local x = math.floor(coord / 10000) / 10000
@@ -378,6 +362,7 @@ local function GetTrainerServiceSpellID(index)
 end
 
 local function BuildClassSpellDB()
+    if not CC.db.profile.debug.enable then return end
     local npcID = GetTargetNpcID()
     if not npcID then return end
     local mapID = GetBestMapForUnit("player")
@@ -443,7 +428,7 @@ local function GetServices()
     local totalCost = 0
     local count = 0
     local spells = {}
-    
+
     for i = 1, GetNumTrainerServices() do
         local name, category, icon, rank = GetTrainerServiceInfo(i)
         if category == "available" then
@@ -499,12 +484,10 @@ trainerWatcher:SetScript("OnEvent", function(self, event, ...)
         if trainerWatcher.askedUser then
             return
         end
-       if not IsPlayerTrainer() then return end
+        if not IsPlayerTrainer() then return end
         trainerWatcher.askedUser = true
         C_Timer.After(2, GetServices)
     end
-
-    
 
     local npcID = GetTargetNpcID()
     if not npcID then return end

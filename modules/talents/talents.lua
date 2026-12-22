@@ -1,5 +1,6 @@
 local CC, L = unpack(select(2, ...))
-local MODNAME = "talents"
+local PROPER = L["Talents"]
+local MODNAME = string.lower(PROPER)
 local TLTM = CC:NewModule(MODNAME, "AceEvent-3.0")
 
 CC:RegisterModule(MODNAME)
@@ -16,28 +17,7 @@ local selectedTalentButton
 local eventFrame = CreateFrame("Frame")
 local RefreshBuildRows
 
-CC.options.args.talents = {
-    type = "group",
-    name = L["Talent Build Guide"],
-    args = {
-        enable = {
-            order = 0,
-            type = "toggle",
-            name = L["Enable Talent Build Guide"],
-            get = function()
-                return CC.db.profile.talents.enable
-            end,
-            set = function(_, value)
-                CC.db.profile.talents.enable = value
-                if value then
-                    CC:EnableModule(MODNAME)
-                else
-                    CC:DisableModule(MODNAME)
-                end
-            end
-        }
-    }
-}
+CC:ConfigBuilder(PROPER)
 
 local function NormalizeName(name)
     return (name or ""):match("^%s*(.-)%s*$"):lower()
@@ -347,7 +327,7 @@ local function CreateRow(parent)
                 CC:RunAfterCombat(RefreshBuildRows)
             end)
         elseif not SelectTalentInTree(self.talent) then
-            CC:Print(L["Unable to select that talent in the talent tree."])
+            print(L["|cffffcc00[CalCore]|r Unable to select that talent in the talent tree."])
         end
     end)
 
@@ -457,7 +437,7 @@ local function UpdateBG(panel_input, build)
     local info = C_Texture.GetAtlasInfo(atlasName)
 
     if not info then
-        CC:Print(L["Could not find talent background atlas: "] .. atlasName)
+        print(L["|cffffcc00[CalCore]|r Could not find talent background atlas: "] .. atlasName)
         return
     end
 

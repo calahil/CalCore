@@ -1,5 +1,6 @@
 local CC, L = unpack(select(2, ...))
-local MODNAME = "farming"
+local PROPER = L["Farming"]
+local MODNAME = string.lower(PROPER)
 local FM = CC:NewModule(MODNAME, "AceEvent-3.0", "AceTimer-3.0")
 
 CC:RegisterModule(MODNAME)
@@ -488,38 +489,22 @@ StaticPopupDialogs["CALCORE_FARM_DELETE_HISTORY"] = {
     preferredIndex = 3
 }
 
-CC.options.args.farming = {
-    type = "group",
-    name = L["Farming Module"],
-    args = {
-        enable = {
-            order = 0,
-            type = "toggle",
-            name = L["Enable Farming Module"],
-            get = function() return CC.db.profile.farming.enable end,
-            set = function(_, value)
-                CC.db.profile.farming.enable = value
-                if value then
-                    CC:EnableModule(MODNAME)
-                else
-                    CC:DisableModule(MODNAME)
-                end
+local config = {
+    open = {
+        order = 1,
+        type = "execute",
+        name = L["Open Farming Window"],
+        func = function()
+            if not FM:IsEnabled() then
+                print(L["|cffffcc00[CalCore]|r Enable the Farming module to open its window."])
+                return
             end
-        },
-        open = {
-            order = 1,
-            type = "execute",
-            name = L["Open Farming Window"],
-            func = function()
-                if not FM:IsEnabled() then
-                    CC:Print(L["Enable the Farming module to open its window."])
-                    return
-                end
-                FM:OpenWindow()
-            end
-        }
+            FM:OpenWindow()
+        end
     }
 }
+
+CC:ConfigBuilder(PROPER, config)
 
 local function Initialize()
     if CC.Frames.farmingFrame then return end
@@ -954,7 +939,7 @@ end
 function FM:StartSession()
     local data = GetData()
     if GetSession(data) then
-        CC:Print(L["A farming session is already active."])
+        printt(L["|cffffcc00[CalCore]|r A farming session is already active."])
         return
     end
 
@@ -976,13 +961,13 @@ function FM:StartSession()
     self.locationTimer = self:ScheduleRepeatingTimer("TickActiveSession",
         LOCATION_TIMER_INTERVAL)
     self:RefreshWindow()
-    CC:Print(L["Farming session started."])
+    print(L["|cffffcc00[CalCore]|r Farming session started."])
 end
 
 function FM:StopSession()
     if not GetSession(GetData()) then return end
     FinalizeSession(self, false)
-    CC:Print(L["Farming session saved."])
+    print(L["|cffffcc00[CalCore]|r Farming session saved."])
 end
 
 function FM:TickActiveSession() TickSession(self) end

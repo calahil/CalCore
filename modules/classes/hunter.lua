@@ -38,7 +38,7 @@ frame:SetScript("OnEvent", function(self, event)
             local ammoBagID, freeCount = GetAmmoBagEmptySlots()
             if ammoBagID and freeCount > 0 then
                 local msg = string.format("Ammo bag has %d empty slots!", freeCount)
-                RaidNotice_AddMessage(RaidWarningFrame, msg, ChatTypeInfo["RAID_WARNING"])
+                CC:ShowLocalRaidWarning(msg)
             end
         end
         wasResting = isResting

@@ -77,6 +77,12 @@ function CC:Yell(msg)
     end
 end
 
+function CC:ShowLocalRaidWarning(msg)
+    local info = ChatTypeInfo["RAID_WARNING"] or { r = 1.0, g = 0.28, b = 0.04 }
+    RaidNotice_AddMessage(RaidWarningFrame, msg, info)
+    PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
+end
+
 local combatQueue = {}
 local combatFrame = CreateFrame("Frame")
 combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")

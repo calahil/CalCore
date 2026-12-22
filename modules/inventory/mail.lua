@@ -1,5 +1,6 @@
 local CC, L = unpack(select(2, ...))
-local MODNAME = "mail"
+local PROPER = L["Mail"]
+local MODNAME = string.lower(PROPER)
 local INV = CC:GetModule("inventory")
 local MAIL = INV:NewModule(MODNAME, "AceEvent-3.0")
 
@@ -7,48 +8,30 @@ INV:RegisterModule(MODNAME)
 
 local MAX_ATTACHMENTS = ATTACHMENTS_MAX_SEND or 12
 
-CC.options.args.inventory.args.mail = {
-    type = "group",
-    name = "Mail Module",
-    args = {
-        enable = {
-            order = 0,
-            type = "toggle",
-            name = "Enable Mail Module",
-            get = function(info)
-                return CC.db.profile.mail[info[#info]]
-            end,
-            set = function(info, value)
-                CC.db.profile.mail[info[#info]] = value
-                if value then
-                    INV:EnableModule(MODNAME)
-                else
-                    INV:DisableModule(MODNAME)
-                end
-            end,
-        },
-        recipient = {
-            order = 1,
-            type = "input",
-            name = "Default recipient",
-            get = function(info)
-                return CC.db.profile.mail[info[#info]] or ""
-            end,
-            set = function(info, value)
-                CC.db.profile.mail[info[#info]] = strtrim(value or "")
-            end,
-        },
+local config = {
+    recipient = {
+        order = 1,
+        type = "input",
+        name = L["Default recipient"],
+        get = function(info)
+            return CC.db.profile.mail[info[#info]] or ""
+        end,
+        set = function(info, value)
+            CC.db.profile.mail[info[#info]] = strtrim(value or "")
+        end,
     },
 }
 
+CC:ConfigBuilder(PROPER, config, INV:GetName())
+
 StaticPopupDialogs["CALCORE_MAIL"] = {
-    text = "Do you want to mail the\n%s items\nin your Mail Queue?",
+    text = L["Do you want to mail the\n%s items\nin your Mail Queue?"],
     button1 = YES,
     button2 = NO,
-    OnAccept = function(self, data, data2)
+    OnAccept = function(self, _, _)
         MAIL:StartSending()
     end,
-    OnCancel = function(self, data, reason)
+    OnCancel = function(self, _, reason)
         if reason == "clicked" then return end
     end,
     timeout = 0,
@@ -168,8 +151,6 @@ function MAIL:Finish()
     if operation then
         INV:EndOperation(operation)
     end
-
-    self:UpdateButtonState()
 end
 
 function MAIL:Abort(message)
@@ -190,7 +171,7 @@ function MAIL:AttachStack(bagID, slot, itemID, amount)
 
     C_Container.PickupContainerItem(bagID, slot)
     if not GetCursorInfo() then
-        self:Abort(format("|cffff0000[CalCore]|r Could not pick up item %d for mailing.", itemID))
+        self:Abort(format(L["|cffff0000[CalCore]|r Could not pick up item %d for mailing."], itemID))
         return false
     end
 
@@ -198,7 +179,7 @@ function MAIL:AttachStack(bagID, slot, itemID, amount)
     ClearCursor()
 
     if GetAttachedCount() ~= before + 1 then
-        self:Abort(format("|cffff0000[CalCore]|r Could not attach item %d.", itemID))
+        self:Abort(format(L["|cffff0000[CalCore]|r Could not attach item %d."], itemID))
         return false
     end
 
@@ -215,14 +196,14 @@ end
 function MAIL:SendBatch()
     if #self.batch == 0 then
         self:Finish()
-        print("|cff00ff00[CalCore]|r No more allocated items to mail.")
+        print(L["|cff00ff00[CalCore]|r No more allocated items to mail."])
         return
     end
 
     self.phase = "awaiting-send"
-    self:ArmTimeout(60, "|cffff0000[CalCore]|r Mail send timed out; this batch allocation was kept.")
+    self:ArmTimeout(60, L["|cffff0000[CalCore]|r Mail send timed out; this batch allocation was kept."])
 
-    SendMail(self.recipient, format("CalCore Mail (%d items)", #self.batch), "")
+    SendMail(self.recipient, format(L["CalCore Mail (%d items)"], #self.batch), "")
 end
 
 function MAIL:ProcessQueue()
@@ -246,7 +227,7 @@ function MAIL:ProcessQueue()
                 self:SendBatch()
             else
                 self:Finish()
-                print("|cff00ff00[CalCore]|r Finished mailing allocated items.")
+                print(L["|cff00ff00[CalCore]|r Finished mailing allocated items."])
             end
             return
         end
@@ -257,7 +238,7 @@ function MAIL:ProcessQueue()
             local bagID, slot, info = self:FindMailableStack(entry.itemID)
             if not bagID then
                 print(format(
-                    "|cffffcc00[CalCore]|r No mailable stack remains for item %d; allocation kept.",
+                    L["|cffffcc00[CalCore]|r No mailable stack remains for item %d; allocation kept."],
                     entry.itemID
                 ))
                 entry.remaining = 0
@@ -271,7 +252,7 @@ function MAIL:ProcessQueue()
                 else
                     local emptyBag, emptySlot = INV:FindEmptyBagSlot()
                     if not emptyBag then
-                        self:Abort("|cffff0000[CalCore]|r Mail needs an empty bag slot to split a stack.")
+                        self:Abort(L["|cffff0000[CalCore]|r Mail needs an empty bag slot to split a stack."])
                         return
                     end
 
@@ -284,18 +265,22 @@ function MAIL:ProcessQueue()
                         sourceSlot = slot,
                     }
 
-                    self:ArmTimeout(15, "|cffff0000[CalCore]|r Mail stack split timed out; allocation was kept.")
+                    self:ArmTimeout(15, L["|cffff0000[CalCore]|r Mail stack split timed out; allocation was kept."])
                     C_Container.SplitContainerItem(bagID, slot, amount)
 
                     if not GetCursorInfo() then
-                        self:Abort(format("|cffff0000[CalCore]|r Could not split item %d.", entry.itemID))
+                        self:Abort(format(L["|cffff0000[CalCore]|r [%s] Could not split item %d."],
+                            PROPER,
+                            entry.itemID))
                         return
                     end
 
                     C_Container.PickupContainerItem(emptyBag, emptySlot)
                     if GetCursorInfo() then
                         C_Container.PickupContainerItem(bagID, slot)
-                        self:Abort(format("|cffff0000[CalCore]|r Could not stage item %d.", entry.itemID))
+                        self:Abort(format(L["|cffff0000[CalCore]|r [%s] Could not stage item %d."],
+                            PROPER,
+                            entry.itemID))
                     end
                     return
                 end
@@ -323,8 +308,6 @@ function MAIL:OnBagUpdateDelayed()
         if self:AttachStack(split.bag, split.slot, split.itemID, split.amount) then
             self:ProcessQueue()
         end
-    else
-        self:UpdateButtonState()
     end
 end
 
@@ -334,25 +317,25 @@ function MAIL:StartSending()
     end
 
     if GetAttachedCount() > 0 then
-        print("|cffffcc00[CalCore]|r Remove existing mail attachments before sending allocated items.")
+        print(L["|cffffcc00[CalCore]|r Remove existing mail attachments before sending allocated items."])
         return
     end
 
     local recipient = self:GetRecipient()
     if not recipient then
-        print("|cffffcc00[CalCore]|r Enter a recipient in the To field or set a default recipient.")
+        print(L["|cffffcc00[CalCore]|r Enter a recipient in the To field or set a default recipient."])
         return
     end
 
     local entries = self:BuildQueue()
     if #entries == 0 then
-        print("|cffffcc00[CalCore]|r No mailable allocated items found in bags.")
+        print(L["|cffffcc00[CalCore]|r No mailable allocated items found in bags."])
         return
     end
 
     local operation, reason = INV:BeginOperation(self)
     if not operation then
-        print("|cffffcc00[CalCore]|r Another inventory operation is already running.")
+        print(L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."], PROPER)
         return
     end
 
@@ -379,7 +362,6 @@ function MAIL:OnMailSendSuccess()
 
     self.batch = {}
     self.phase = "attaching"
-    self:UpdateButtonState()
 
     local operation = self.operation
     C_Timer.After(0.15, function()
@@ -391,13 +373,13 @@ end
 
 function MAIL:OnMailFailed()
     if self.operation and self.phase == "awaiting-send" then
-        self:Abort("|cffff0000[CalCore]|r Mail send failed. Unconfirmed allocation was kept.")
+        self:Abort(L["|cffff0000[CalCore]|r Mail send failed. Unconfirmed allocation was kept."])
     end
 end
 
 function MAIL:OnMailClosed()
     if self.operation then
-        self:Abort("|cffffcc00[CalCore]|r Mail operation stopped; unconfirmed allocation was kept.")
+        self:Abort(L["|cffffcc00[CalCore]|r Mail operation stopped; unconfirmed allocation was kept."])
     end
 end
 
@@ -413,12 +395,11 @@ end
 
 function MAIL:OnDisable()
     if self.operation then
-        self:Abort("|cffffcc00[CalCore]|r Mail module disabled; unconfirmed allocation was kept.")
+        self:Abort(L["|cffffcc00[CalCore]|r Mail module disabled; unconfirmed allocation was kept."])
     end
 end
 
 function MAIL:OnMailShow()
-
     local counts = INV:GetAllocationCounts()
     if counts.MAIL > 0 then
         StaticPopup_Show("CALCORE_MAIL", tostring(counts.MAIL))

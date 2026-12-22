@@ -1,36 +1,16 @@
 local CC, L, V, P, G = unpack(select(2, ...))
-local MODNAME = "vendor"
+local PROPER = L["Vendor"]
+local MODNAME = string.lower(PROPER)
 local INV = CC:GetModule("inventory")
 
-local VEN = INV:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
+local VEND = INV:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
 INV:RegisterModule(MODNAME)
 
 -- 1. Define the button mixin
 CalCoreVendorButtonMixin = {}
 
-CC.options.args.inventory.args.vendor = {
-    type = "group",
-    name = L["Vendor Module"],
-    args = {
-        enable = {
-            order = 0,
-            type = "toggle",
-            name = L["Enable Vendor Module"],
-            get = function(info)
-                return CC.db.profile.vendor[info[#info]]
-            end,
-            set = function(info, value)
-                CC.db.profile.vendor[info[#info]] = value
-                if value then
-                    INV:EnableModule(MODNAME)
-                else
-                    INV:DisableModule(MODNAME)
-                end
-            end
-        }
-    }
-}
+CC:ConfigBuilder(PROPER, nil, INV:GetName())
 
 local activeRun
 local pendingSale
@@ -38,8 +18,8 @@ local operation
 local ProcessNextSale
 
 local function UpdateButtonState()
-    if VEN.button then
-        VEN.button:UpdateState(CC.db.profile.inventory.items)
+    if VEND.button then
+        VEND.button:UpdateState(CC.db.profile.inventory.items)
     end
 end
 
@@ -116,7 +96,7 @@ local function TryPendingSale()
     INV:ArmOperationTimeout(operation, 15, function()
         if pendingSale == sale then
             StopRun(format(
-                "Vendor sale timed out for item %d; allocation was kept.", sale.itemID
+                L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."], PROPER, sale.itemID
             ))
         end
     end)
@@ -143,7 +123,8 @@ local function BeginSale(entry, bagID, slot, info)
     INV:ArmOperationTimeout(operation, 15, function()
         if pendingSale == sale then
             StopRun(format(
-                "Vendor sale timed out for item %d; allocation was kept.",
+                L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."],
+                PROPER,
                 sale.itemID
             ))
         end
@@ -156,7 +137,7 @@ local function BeginSale(entry, bagID, slot, info)
 
     local emptyBag, emptySlot = INV:FindEmptyBagSlot()
     if not emptyBag then
-        StopRun("Vendor sale needs an empty bag slot to split the stack.")
+        StopRun(format(L["|cffff0000[CalCore]|r [%s] Operation needs an empty bag slot to split the stack."], PROPER))
         return
     end
 
@@ -165,14 +146,18 @@ local function BeginSale(entry, bagID, slot, info)
 
     C_Container.SplitContainerItem(bagID, slot, amount)
     if not GetCursorInfo() then
-        StopRun(format("Could not split item %d.", sale.itemID))
+        StopRun(format("|cffff0000[CalCore]|r [%s] Could not split item %d.",
+                PROPER,
+                sale.itemID))
         return
     end
 
     C_Container.PickupContainerItem(emptyBag, emptySlot)
     if GetCursorInfo() then
         C_Container.PickupContainerItem(bagID, slot)
-        StopRun(format("Could not stage item %d for sale.", sale.itemID))
+        StopRun(format("|cffff0000[CalCore]|r [%s] Could not stage item %d.",
+                PROPER,
+                sale.itemID))
     end
 end
 
@@ -184,7 +169,7 @@ ProcessNextSale = function()
     while activeRun do
         local entry = activeRun.entries[activeRun.index]
         if not entry then
-            StopRun("|cff00ff00[CalCore]|r Vendor queue complete.")
+            StopRun("|cff00ff00[CalCore]|r [%s] Queue complete.")
             return
         end
 
@@ -194,7 +179,8 @@ ProcessNextSale = function()
             local bagID, slot, info = INV:FindItemStack(entry.itemID)
             if not bagID then
                 print(format(
-                    "No unlocked stack found for item %d; allocation kept.",
+                    "|cffff0000[CalCore]|r [%s] No unlocked stack found for item %d; allocation kept.",
+                    PROPER,
                     entry.itemID
                 ))
                 activeRun.index = activeRun.index + 1
@@ -236,9 +222,9 @@ local function VendorItems()
         return
     end
 
-    local op, reason = INV:BeginOperation(VEN)
+    local op, reason = INV:BeginOperation(VEND)
     if not op then
-        print(L["|cffffcc00[CalCore]|r Another inventory operation is already running."])
+        print(format(L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."], PROPER))
         return
     end
 
@@ -285,8 +271,8 @@ end
 
 function CalCoreVendorButtonMixin:OnEnter()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Vendor List", 1, 1, 1)
-    GameTooltip:AddLine("Sell all the items in your Vendor list.", nil, nil, nil, true)
+    GameTooltip:SetText(format(L["%s List"], PROPER), 1, 1, 1)
+    GameTooltip:AddLine(L["Sell all the items in your Vendor list."], nil, nil, nil, true)
     GameTooltip:Show()
 end
 
@@ -313,7 +299,7 @@ loader:SetScript("OnEvent", function(self)
     if MerchantFrame then
         local btn = CreateFrame("Button", "CalCoreVendorButton", MerchantFrame, "UIPanelButtonTemplate")
         Mixin(btn, CalCoreVendorButtonMixin)
-        VEN.button = btn
+        VEND.button = btn
 
         btn:OnLoad()
     end
@@ -324,12 +310,12 @@ local function Initialize()
     CC.db.profile.vendor = CC.db.profile.vendor or {}
 end
 
-function VEN:OnEnable() Initialize() end
+function VEND:OnEnable() Initialize() end
 
-function VEN:OnDisable()
-    if operation and operation.owner == VEN then
-        StopRun("Vendor operation stopped; unconfirmed allocations were kept.")
+function VEND:OnDisable()
+    if operation and operation.owner == VEND then
+        StopRun(format(L["|cffff0000[CalCore]|r [%s] Operation stopped; unconfirmed allocations were kept."], PROPER))
     end
 end
 
-function VEN:RefreshProfile() end
+function VEND:RefreshProfile() end

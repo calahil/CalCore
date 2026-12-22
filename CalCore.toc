@@ -14,6 +14,7 @@ locales\locales.xml
 
 main.lua
 utils.lua
+config.lua
 modules\trainer\trainer.lua
 modules\trainer\trainer_vars.lua
 modules\trainer\class_trainers.lua

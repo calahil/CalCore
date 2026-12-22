@@ -1,5 +1,7 @@
 local CC, L, V, P, G = unpack(select(2, ...))
-local MODNAME = "inventory"
+local PROPER = L["Inventory"]
+local MODNAME = string.lower(PROPER)
+
 local INV = CC:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
 INV.RegisteredModules = {}
@@ -13,14 +15,15 @@ local ACTIONS = {
     { key = "MAIL",    label = L["Mail"],           icon = 133468, color = "ff00ff96" }, -- Letter/Envelope
 }
 
+CC:ConfigBuilder(PROPER)
 CC.options.args.inventory = {
     type = "group",
-    name = L["Inventory Module"],
+    name = format(L["%s Module"], PROPER),
     args = {
         enable = {
             order = 0,
             type = "toggle",
-            name = L["Enable Inventory Module"],
+            name = format(L["Enable %s Module"], PROPER),
             get = function(info)
                 return CC.db.profile.inventory[info[#info]]
             end,
@@ -197,6 +200,7 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
     if not entry or not next(entry) then return end
 
     tooltip:AddLine(" ")
+    tooltip:AddLine(L["|cffff0000[CalCore]|r"])
     tooltip:AddLine(L["Inventory Allocations:"], 0.4, 0.8, 1)
     for _, action in ipairs(ACTIONS) do
         local qty = entry[action.key]

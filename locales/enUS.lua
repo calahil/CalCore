@@ -2,18 +2,28 @@
 local AceLocale = LibStub:GetLibrary("AceLocale-3.0")
 local L = AceLocale:NewLocale("CalCore", "enUS", true)
 
-L["Welcome to |cff0070deCalCore|r "] = true
+L["Welcome to |cffff0000[CalCore]|r "] = true
+L["|cffff0000[CalCore]|r"] = true
 
 --Config Text
 L["A suite of leveling and profession tools."] = true
 L["Debug Mode"] = true
+L["%s Module"] = true
+L["Enable %s Module"] = true
+L["Inventory"] = true
+L["Mail"] = true
+L["Bank"] = true
+L["Vendor"] = true
+L["Farming"] = true
+L["Mail"] = true
+L["Talents"] = true
+L["Trainers"] = true
+L["Crafting"] = true
 
 --Util
 L["|cff00ff00[CalCore]|r Error: parent frame not found"] = true
 
 --Inventory Module
-L["Inventory Module"] = true
-L["Enable Inventory Module"] = true
 L["|cff00ff00[CalCore]|r %s -> %s: %d"] = true
 L["How many %s to %s"] = true
 L["|T%d:14:14:0:0|t |c%s%s|r"] = true
@@ -27,16 +37,43 @@ L["Auction"] = true
 L["Bank / Warband"] = true
 L["Vendor"] = true
 L["Mail"] = true
+L["%s List"] = true
+L["|cffff0000[CalCore]|r [%s] Could not split item %d."] = true
+L["|cffff0000[CalCore]|r [%s] Could not stage item %d."] = true
+L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."] = true
+L["|cffff0000[CalCore]|r [%s] Operation needs an empty bag slot to split the stack."] = true
+L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."] = true
+L["|cffff0000[CalCore]|r [%s] No unlocked stack found for item %d; allocation kept."] = true
+L["|cffff0000[CalCore]|r [%s] Operation stopped; unconfirmed allocations were kept."] = true
+L["|cff00ff00[CalCore]|r [%s] Queue complete."] = true
 
 --Inventory: Vendor Module
-L["Vendor Module"] = true
-L["Enable Vendor Module"] = true
-L["|cffffcc00[CalCore]|r Another inventory operation is already running."] = true
+
+
+--Inventory: Bank Module
+L["Deposit all the items in your Bank list."] = true
+
+--Inventory: Mail Module
+L["Default recipient"] = true
+L["Do you want to mail the\n%s items\nin your Mail Queue?"] = true
+L["|cffff0000[CalCore]|r Could not pick up item %d for mailing."] = true
+L["|cffff0000[CalCore]|r Could not attach item %d."] = true
+L["|cff00ff00[CalCore]|r No more allocated items to mail."] = true
+L["|cffff0000[CalCore]|r Mail send timed out; this batch allocation was kept."] = true
+L["CalCore Mail (%d items)"] = true
+L["|cff00ff00[CalCore]|r Finished mailing allocated items."] = true
+L["|cffffcc00[CalCore]|r No mailable stack remains for item %d; allocation kept."] = true
+L["|cffff0000[CalCore]|r Mail needs an empty bag slot to split a stack."] = true
+L["|cffff0000[CalCore]|r Mail stack split timed out; allocation was kept."] = true
+L["|cffffcc00[CalCore]|r Remove existing mail attachments before sending allocated items."] = true
+L["|cffffcc00[CalCore]|r Enter a recipient in the To field or set a default recipient."] = true
+L["|cffffcc00[CalCore]|r No mailable allocated items found in bags."] = true
+L["|cffff0000[CalCore]|r Mail send failed. Unconfirmed allocation was kept."] = true
+L["|cffffcc00[CalCore]|r Mail operation stopped; unconfirmed allocation was kept."] = true
+L["|cffffcc00[CalCore]|r Mail module disabled; unconfirmed allocation was kept."] = true
 
 --Trainer Module
 L["CalCore Trainer Window"] = true
-L["Trainer Module"] = true
-L["Enable Trainer Module"] = true
 L["%s Trainer Note Completed!"] = true
 L["Go to a %s trainer"] = true
 L["Go to a Cooking trainer"] = true
@@ -56,7 +93,7 @@ L["You do not have enough money."] = true
 L["You bought\n%s\navailable spells for:"] = true
 L["Buy all\n%s\navailable spells?"] = true
 L["There are no spells to learn."] = true
-L["You just leveled up and have spells to learn! Do you want to set a reminder to see a trainer?"] = true
+L["You just leveled up and have spells to learn!\nDo you want to set a reminder to see a trainer?"] = true
 L["|cff00ff00[TrainerScraper]|r %s (%s): Scanned %d spells, added %d new unique entries."] = true
 L["|cff00ff00[TrainerScraper]|r Starting spell dump from %s"] = true
 L["You Are you sure you want to set a reminder?"] = true
@@ -76,8 +113,6 @@ L["You have changed zones!"] = true
 
 --Crafting
 L["CalCore Crafting Window"] = true
-L["Crafting Module"] = true
-L["Enable Crafting Module"] = true
 L["Crafted %s (%d/%d)"] = true
 L["You already added this Crafting task."] = true
 L["Crafting Task Added!"] = true
@@ -102,10 +137,8 @@ L[" (provisional)"] = true
 L["%s: need %d more. %s"] = true
 
 --Farming
-L["Farming Module"] = true
-L["Enable Farming Module"] = true
 L["Open Farming Window"] = true
-L["Enable the Farming module to open its window."] = true
+L["|cffffcc00[CalCore]|r Enable the Farming module to open its window."] = true
 L["Use /cc farm to open the farming window."] = true
 L["Unknown area"] = true
 L["Unknown subzone"] = true
@@ -139,9 +172,9 @@ L["%.1f/hour over %s in %d sessions"] = true
 L["  %s: %d"] = true
 L["  %.1f%%, %.1f%% (%d)"] = true
 L["Approximate hotspots:"] = true
-L["A farming session is already active."] = true
-L["Farming session started."] = true
-L["Farming session saved."] = true
+L["|cffffcc00[CalCore]|r A farming session is already active."] = true
+L["|cffffcc00[CalCore]|r Farming session started."] = true
+L["|cffffcc00[CalCore]|r Farming session saved."] = true
 L["No farming sessions recorded yet."] = true
 L["%s | %s | %s | %d item types%s"] = true
 L[" (interrupted)"] = true
@@ -171,9 +204,7 @@ L["Command Unknown."] = true
 L["Can not do that while in combat"] = true
 
 --Talents
-L["Talent Build Guide"] = true
-L["Enable Talent Build Guide"] = true
 L["Build"] = true
 L["No builds available for this class."] = true
-L["Unable to select that talent in the talent tree."] = true
-L["Could not find talent background atlas: "] = true
+L["|cffffcc00[CalCore]|r Unable to select that talent in the talent tree."] = true
+L["|cffffcc00[CalCore]|r Could not find talent background atlas: "] = true
