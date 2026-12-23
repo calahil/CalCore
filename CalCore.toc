@@ -13,6 +13,7 @@ Libs\lib.xml
 locales\locales.xml
 
 main.lua
+quotes.lua
 utils.lua
 config.lua
 modules\trainer\trainer.lua

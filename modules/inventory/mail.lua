@@ -27,22 +27,6 @@ local config = {
 
 CC:ConfigBuilder(PROPER, config, INV:GetName())
 
-StaticPopupDialogs["CALCORE_MAIL"] = {
-    text = L["Do you want to mail the\n%s items\nin your Mail Queue?"],
-    button1 = YES,
-    button2 = NO,
-    OnAccept = function(self, _, _)
-        MAIL:StartSending()
-    end,
-    OnCancel = function(self, _, reason)
-        if reason == "clicked" then return end
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    preferredIndex = 3 -- Helps prevent UI taint with Blizzard popups
-}
-
 local function GetAttachedCount()
     local count = 0
     for index = 1, MAX_ATTACHMENTS do
@@ -104,114 +88,6 @@ function MAIL:FindMailableStack(itemID)
             end
         end
     end
-end
-
-local function SetPanelPosition(frame, offset)
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", mailFrame, "TOPRIGHT", 0, -60)
-    frame:SetPoint("BOTTOMLEFT", mailFrame, "BOTTOMRIGHT", PANEL_WIDTH, 0)
-    frame.currentOffset = offset
-end
-
-local function SetPanelOpen(open)
-    if not panel or panel.isOpen == open then return end
-
-    local startOffset = panel.currentOffset or PANEL_WIDTH
-    local targetOffset = open and 0 or PANEL_WIDTH
-    local elapsed = 0
-
-    panel.isOpen = open
-    if open then
-        panel:Show()
-        --CC:RunAfterCombat(RefreshBuildRows)
-    end
-
-    panel:SetScript("OnUpdate", function(self, delta)
-        elapsed = elapsed + delta
-        local progress = math.min(elapsed / SLIDE_DURATION, 1)
-        local eased = progress * progress * (3 - 2 * progress)
-        SetPanelPosition(self, startOffset +
-            (targetOffset - startOffset) * eased)
-
-        if progress >= 1 then
-            self:SetScript("OnUpdate", nil)
-            if not open then self:Hide() end
-        end
-    end)
-end
-
-local function InitializeMailWindow()
-    if not mailFrame then
-        mailFrame = MailFrame
-    end
-    if not mailFrame then return false end
-    if mailFrame.CalCoreMail then return true end
-
-    mailFrame.CalCoreMail = true
-    local mailWidth = mailFrame:GetWidth()
-    PANEL_WIDTH = mailWidth
-
-    panel = CreateFrame("Frame", nil, mailFrame, "PortraitFrameTemplate")
-    --"BasicFrameTemplateWithInset")
-    panel:SetWidth(PANEL_WIDTH)
-    panel:SetFrameStrata("DIALOG")
-    panel.PortraitContainer.portrait:SetAtlas("Crosshair_mail_48", true)
-    panel.TitleContainer.TitleText:SetText(L["Mail"])
-    panel.CloseButton:SetScript("OnClick", function()
-        SetPanelOpen(false)
-    end)
-    panel.currentOffset = PANEL_WIDTH
-    SetPanelPosition(panel, panel.currentOffset)
-    panel:Hide()
-
-    local buildLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    buildLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -60)
-    buildLabel:SetText(L["Build"])
-
-
-    panel.scroll = CreateFrame("ScrollFrame", nil, panel,
-        "UIPanelScrollFrameTemplate")
-    panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -115)
-    panel.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 12)
-    panel.content = CreateFrame("Frame", nil, panel.scroll)
-    panel.content:SetSize(1, 1)
-    panel.scroll:SetScrollChild(panel.content)
-    panel.rows = {}
-    panel.emptyText = panel.content:CreateFontString(nil, "OVERLAY",
-        "GameFontHighlight")
-    panel.emptyText:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 8, -8)
-    panel.emptyText:SetPoint("TOPRIGHT", panel.content, "TOPRIGHT", -8, -8)
-    panel.emptyText:SetJustifyH("LEFT")
-
-    panel.scroll:SetScript("OnSizeChanged", function(_, width)
-        panel.content:SetWidth(math.max(1, width - 24))
-        for _, row in ipairs(panel.rows) do
-            row:SetWidth(math.max(1, panel.content:GetWidth() - 4))
-        end
-    end)
-
-    panel:SetScript("OnHide", function(self)
-        self:SetScript("OnUpdate", nil)
-        if self.isOpen then
-            self.isOpen = false
-            SetPanelPosition(self, -PANEL_WIDTH)
-        end
-    end)
-    mailFrame:HookScript("OnShow", function()
-        SetPanelOpen(true)
-        -- CC:RunAfterCombat(RefreshBuildRows)
-    end)
-    mailFrame:HookScript("OnHide", function()
-        if panel then
-            panel.isOpen = false
-            panel:SetScript("OnUpdate", nil)
-            panel:Hide()
-            SetPanelPosition(panel, -PANEL_WIDTH)
-        end
-    end)
-
-    --CC:RunAfterCombat(RefreshBuildRows)
-    return true
 end
 
 function MAIL:BuildQueue()
@@ -502,7 +378,28 @@ function MAIL:OnEnable()
     self:RegisterEvent("MAIL_SEND_SUCCESS", "OnMailSendSuccess")
     self:RegisterEvent("MAIL_FAILED", "OnMailFailed")
     self:RegisterEvent("BAG_UPDATE_DELAYED", "OnBagUpdateDelayed")
-    InitializeMailWindow()
+
+    CC.Frames.mailFrame = CC:PortraitScrollFrame(
+        MailFrame,
+        {
+            title = L["Mail"],
+            tooltipTitle = L["Mail"],
+            tooltipText = {
+                " ",
+                L["Delete Mail allocations for:"]
+            },
+            empty = L["Your mail queue is empty"],
+            event = "CALCORE_ALLOCATION_UPDATE"
+        },
+        function()
+            return INV:GetAllocationsForType("MAIL")
+        end,
+        function(item)
+            INV:ConsumeAllocation(item.itemID, "MAIL", item.qty)
+        end,
+        function()
+            MAIL:StartSending()
+        end)
 end
 
 function MAIL:OnDisable()
@@ -518,8 +415,9 @@ function MAIL:OnDisable()
 end
 
 function MAIL:OnMailShow()
-    local counts = INV:GetAllocationCounts()
-    if counts.MAIL > 0 then
-        StaticPopup_Show("CALCORE_MAIL", tostring(counts.MAIL))
-    end
+    --local counts = INV:GetAllocationCounts()
+    --if counts.MAIL > 0 then
+    --    StaticPopup_Show("CALCORE_MAIL", tostring(counts.MAIL))
+    --end
+    CC.Frames.mailFrame.quoteBox:SetText(CC:GetRandomQuote())
 end

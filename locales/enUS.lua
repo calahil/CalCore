@@ -4,6 +4,7 @@ local L = AceLocale:NewLocale("CalCore", "enUS", true)
 
 L["Welcome to |cffff0000[CalCore]|r "] = true
 L["|cffff0000[CalCore]|r"] = true
+L["No items in database."] = true
 
 --Config Text
 L["A suite of leveling and profession tools."] = true
@@ -22,6 +23,7 @@ L["Crafting"] = true
 
 --Util
 L["|cff00ff00[CalCore]|r Error: parent frame not found"] = true
+L["Delete Mail allocations for:"] = true
 
 --Inventory Module
 L["|cff00ff00[CalCore]|r %s -> %s: %d"] = true
@@ -49,6 +51,8 @@ L["|cff00ff00[CalCore]|r [%s] Queue complete."] = true
 
 --Inventory: Vendor Module
 L["Sell all the items in your Vendor list."] = true
+L["Delete Vendor allocations for:"] = true
+L["Your vendor queue is empty"] = true
 
 --Inventory: Bank Module
 L["Deposit all the items in your Bank list."] = true
@@ -71,6 +75,7 @@ L["|cffffcc00[CalCore]|r No mailable allocated items found in bags."] = true
 L["|cffff0000[CalCore]|r Mail send failed. Unconfirmed allocation was kept."] = true
 L["|cffffcc00[CalCore]|r Mail operation stopped; unconfirmed allocation was kept."] = true
 L["|cffffcc00[CalCore]|r Mail module disabled; unconfirmed allocation was kept."] = true
+L["Your mail queue is empty"] = true
 
 --Trainer Module
 L["CalCore Trainer Window"] = true

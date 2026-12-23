@@ -15,6 +15,12 @@ local ACTIONS = {
     { key = "MAIL",    label = L["Mail"],           icon = 133468, color = "ff00ff96" }, -- Letter/Envelope
 }
 
+INV_EVENT = "CALCORE_ALLOCATION_UPDATE"
+INV_STATES = {
+    ["ADDED"] = "ADDED",
+    ["REMOVED"] = "REMOVED"
+}
+
 CC:ConfigBuilder(PROPER)
 CC.options.args.inventory = {
     type = "group",
@@ -47,9 +53,10 @@ end
 local function SetItemAllocation(itemID, itemLink, actionKey, count)
     count = floor(tonumber(count) or 0)
     CC.db.profile.inventory.items[itemID] = CC.db.profile.inventory.items[itemID] or {}
-
+    local state
     if count <= 0 then
         CC.db.profile.inventory.items[itemID][actionKey] = nil
+        state = INV_STATES["REMOVED"]
     else
         CC.db.profile.inventory.items[itemID][actionKey] = count
     end
@@ -58,7 +65,7 @@ local function SetItemAllocation(itemID, itemLink, actionKey, count)
     if not next(CC.db.profile.inventory.items[itemID]) then
         CC.db.profile.inventory.items[itemID] = nil
     end
-
+    CC.callbacks[INV_EVENT]:TriggerEvent(INV_EVENT, state)
     print(format(L["|cff00ff00[CalCore]|r %s -> %s: %d"], itemLink, actionKey, count))
 end
 
@@ -154,6 +161,8 @@ local function OpenRouterContextMenu(itemID, itemLink)
             rootDescription:CreateDivider()
             rootDescription:CreateButton(L["|cffff4444Clear All Allocations|r"], function()
                 CC.db.profile.inventory.items[itemID] = nil
+
+                CC.callbacks[INV_EVENT]:TriggerEvent(INV_EVENT, INV_STATES["REMOVED"])
                 print(L["|cff00ff00[CalCore]|r Cleared:"], itemLink)
             end)
         end
@@ -225,6 +234,7 @@ local function Initialize()
             module:SetEnabledState(CC.db.profile[name].enable)
         end
     end
+    INV:GetAllocationsForType("VENDOR")
 end
 
 function INV:OnEnable()
@@ -295,6 +305,22 @@ function INV:FindItemStack(targetItemID)
     end
 end
 
+function INV:GetAllocationsForType(allotType)
+    local allocationsForType = {}
+
+    for k, allocations in pairs(CC.db.profile.inventory.items or {}) do
+        if type(allocations) == "table" then
+            for key, value in pairs(allocations) do
+                if key == allotType then
+                    allocationsForType[k] = allocations
+                end
+            end
+        end
+    end
+
+    return allocationsForType
+end
+
 function INV:GetAllocationCounts()
     local counts = {}
 
@@ -322,7 +348,7 @@ function INV:GetAllocation(itemID, action)
 end
 
 function INV:ConsumeAllocation(itemID, action, amount)
-     amount = tonumber(amount)
+    amount = tonumber(amount)
     if not amount or amount <= 0 then
         return false
     end
@@ -341,6 +367,7 @@ function INV:ConsumeAllocation(itemID, action, amount)
         items[key] = nil
     end
 
+    CC.callbacks[INV_EVENT]:TriggerEvent(INV_EVENT, INV_STATES["REMOVED"])
     return true
 end
 

@@ -83,6 +83,20 @@ function CC:ShowLocalRaidWarning(msg)
     PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
 end
 
+function CC:GetRandomQuote()
+    local blob = CC.QuoteBlob
+    local offsets = CC.QuoteOffsets
+    if not blob or not offsets or #offsets == 0 then
+        return nil
+    end
+
+    local count = #offsets / 2
+    local pick = math.random(count)
+    local idx = (pick - 1) * 2 + 1
+
+    return string.sub(blob, offsets[idx], offsets[idx + 1])
+end
+
 local combatQueue = {}
 local combatFrame = CreateFrame("Frame")
 combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -209,6 +223,304 @@ function CC:BaseFrame(name, size)
     CC:MinMax(f)
 
     return f
+end
+
+local PANEL_WIDTH = 420
+local SLIDE_DURATION = 0.18
+local ROW_HEIGHT = 32
+
+local function OnButtonEnter(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(self.settings.title, 1, 0.82, 0)
+
+    for _, v in ipairs(self.settings.text) do
+        GameTooltip:AddLine(v)
+    end
+    local data = self:GetParent().data
+    GameTooltip:AddLine(data.name)
+    GameTooltip:Show()
+end
+
+local function OnButtonLeave(self) GameTooltip:Hide() end
+
+local function CreateRow(parent)
+    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    row:SetHeight(ROW_HEIGHT)
+    row:RegisterForClicks("LeftButtonUp")
+    row:SetHighlightTexture("vas-receipt-greenbg", --"Interface\\QuestFrame\\UI-QuestTitleHighlight",
+        "ADD")
+
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(24, 24)
+    row.icon:SetPoint("LEFT", row, "LEFT", 12, 0)
+
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.text:SetPoint("LEFT", row.icon, "RIGHT", 7, 0)
+    row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    row.text:SetJustifyH("LEFT")
+
+    row.btn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.btn:SetSize(24, 24)
+    row.btn:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.btn:SetNormalTexture("128-RedButton-Delete")
+    row.btn:SetHighlightTexture("128-RedButton-Delete-Highlight", "ADD")
+    row.btn:SetPushedTexture("128-RedButton-Delete-Pressed")
+    row.btn:SetScript("OnEnter", OnButtonEnter)
+    row.btn:SetScript("OnLeave", OnButtonLeave)
+    return row
+end
+
+function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainButton)
+    if not newFrame then
+        newFrame = frame
+    end
+    if not newFrame then return false end
+    if newFrame.CalCoreBlizzFrame then return true end
+
+    newFrame.CalCoreBlizzFrame = true
+
+    panel = CreateFrame("Frame", nil, newFrame, "PortraitFrameTemplate")
+    --"BasicFrameTemplateWithInset")
+    panel:SetWidth(PANEL_WIDTH)
+    panel:SetFrameStrata("DIALOG")
+
+    local container = panel.PortraitContainer
+    container:ClearAllPoints()
+    container:SetSize(52, 52)
+    container:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+
+    local portrait = container.portrait
+    portrait:ClearAllPoints()
+    portrait:SetAllPoints(container)
+
+    panel.PortraitContainer.portrait:SetAtlas("Crosshair_mail_48", true)
+    local portrait = panel.PortraitContainer.portrait
+    portrait:ClearAllPoints()
+    portrait:SetSize(52, 52)
+    portrait:SetPoint("CENTER", panel.PortraitContainer, "CENTER", -2, 4)
+
+    local portraitBg = panel.PortraitContainer:CreateTexture(nil, "BACKGROUND")
+    portraitBg:SetAllPoints(portrait)
+    portraitBg:SetColorTexture(0.06, 0.06, 0.08, 0.95)
+    portraitBg:AddMaskTexture(panel.PortraitContainer.CircleMask)
+
+    panel.TitleContainer.TitleText:SetText(settings.title)
+
+    local function SetPanelPosition(frame, offset)
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", newFrame, "TOPRIGHT", 0, -20)
+        frame:SetPoint("BOTTOMLEFT", newFrame, "BOTTOMRIGHT", PANEL_WIDTH, 0)
+        frame.currentOffset = offset
+    end
+
+    local function SetPanelOpen(open)
+        if not panel or panel.isOpen == open then return end
+
+        local startOffset = panel.currentOffset or PANEL_WIDTH
+        local targetOffset = open and 0 or PANEL_WIDTH
+        local elapsed = 0
+
+        panel.isOpen = open
+        if open then
+            panel:Show()
+            RefreshBuildRows()
+        end
+
+        panel:SetScript("OnUpdate", function(self, delta)
+            elapsed = elapsed + delta
+            local progress = math.min(elapsed / SLIDE_DURATION, 1)
+            local eased = progress * progress * (3 - 2 * progress)
+            SetPanelPosition(self, startOffset +
+                (targetOffset - startOffset) * eased)
+
+            if progress >= 1 then
+                self:SetScript("OnUpdate", nil)
+                if not open then self:Hide() end
+            end
+        end)
+    end
+
+    panel.CloseButton:SetScript("OnClick", function()
+        SetPanelOpen(false)
+    end)
+    panel.currentOffset = PANEL_WIDTH
+    SetPanelPosition(panel, panel.currentOffset)
+    panel:Hide()
+
+    panel.quoteBox = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.quoteBox:SetFontHeight(12)
+    panel.quoteBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -58)
+    panel.quoteBox:SetWidth(PANEL_WIDTH * 0.54)
+    panel.quoteBox:SetJustifyH("LEFT")
+    panel.quoteBox:SetMaxLines(7)
+    panel.quoteBox:SetWordWrap(true)
+    panel.quoteBox:SetText(CC:GetRandomQuote())
+
+    panel.btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    panel.btn:SetSize(40, 30)
+    panel.btn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -18, -40)
+    panel.btn:SetNormalTexture("UI-HUD-Minimap-Mail-Up")
+    panel.btn:SetPushedTexture("UI-HUD-Minimap-Mail-Down")
+    panel.btn:SetScript("OnClick", function()
+        mainButton()
+        RefreshBuildRows()
+    end)
+
+    --#region mail specific
+    panel.recipientLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.recipientLabel:SetFontHeight(12)
+    panel.recipientLabel:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -78)
+    panel.recipientLabel:SetText("Recipient:")
+    panel.recipientLabel:SetSize(PANEL_WIDTH / 3, 24)
+    panel.recipientLabel:SetJustifyH("LEFT")
+    panel.recipientLabel:SetJustifyV("TOP")
+
+    panel.recipientEditBox = CreateFrame(
+        "EditBox", nil, panel, "InputBoxTemplate, AutoCompleteEditBoxTemplate"
+    )
+    panel.recipientEditBox:SetSize(PANEL_WIDTH / 3, 24)
+    panel.recipientEditBox:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -90)
+    panel.recipientEditBox:SetAutoFocus(false)
+    panel.recipientEditBox:SetFontObject(ChatFontNormal)
+    panel.recipientEditBox:SetText(CC.db.profile.mail.recipient or "")
+
+    AutoCompleteEditBox_SetAutoCompleteSource(
+        panel.recipientEditBox,
+        C_AutoComplete.GetAutoCompleteResults,
+        AUTOCOMPLETE_LIST.MAIL.include,
+        AUTOCOMPLETE_LIST.MAIL.exclude
+    )
+    panel.recipientEditBox.autoCompleteContext = "mail"
+
+    panel.recipientEditBox:HookScript("OnTextChanged", function(editBox)
+        CC.db.profile.mail.recipient = strtrim(editBox:GetText() or "")
+    end)
+    --#endregion
+    panel.scroll = CreateFrame("ScrollFrame", nil, panel,
+        "UIPanelScrollFrameTemplate")
+    panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -144)
+    panel.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 12)
+    panel.content = CreateFrame("Frame", nil, panel.scroll)
+    panel.content:SetSize(1, 1)
+    panel.scroll:SetScrollChild(panel.content)
+    panel.rows = {}
+    panel.emptyText = panel.content:CreateFontString(nil, "OVERLAY",
+        "GameFontHighlight")
+    panel.emptyText:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 8, -8)
+    panel.emptyText:SetPoint("TOPRIGHT", panel.content, "TOPRIGHT", -8, -8)
+    panel.emptyText:SetJustifyH("LEFT")
+
+    panel.scroll:SetScript("OnSizeChanged", function(_, width)
+        panel.content:SetWidth(math.max(1, width - 2))
+        for _, row in ipairs(panel.rows) do
+            row:SetWidth(math.max(1, panel.content:GetWidth() - 2))
+        end
+    end)
+
+    panel:SetScript("OnHide", function(self)
+        self:SetScript("OnUpdate", nil)
+        if self.isOpen then
+            self.isOpen = false
+            SetPanelPosition(self, -PANEL_WIDTH)
+        end
+    end)
+    newFrame:HookScript("OnShow", function()
+        SetPanelOpen(true)
+        RefreshBuildRows()
+    end)
+    newFrame:HookScript("OnHide", function()
+        if panel then
+            panel.isOpen = false
+            panel:SetScript("OnUpdate", nil)
+            panel:Hide()
+            SetPanelPosition(panel, -PANEL_WIDTH)
+        end
+    end)
+
+    RefreshBuildRows = function()
+        if not panel then return end
+
+        local data = getData()
+        local items = {}
+
+        for k, v in pairs(data) do
+            for _, value in pairs(v) do
+                local name, _, _, _, _, _, _, _, _, texture = C_Item.GetItemInfo(k)
+                items[#items + 1] = {
+                    name = name,
+                    itemID = k,
+                    texture = texture,
+                    qty = value
+                }
+            end
+        end
+
+        panel.emptyText:SetShown(#items == 0)
+        if #items == 0 then
+            panel.emptyText:SetText(settings.empty)
+        end
+        panel.content:SetHeight(math.max(1, #items * ROW_HEIGHT))
+
+        for index, item in ipairs(items) do
+            local row = panel.rows[index]
+            if not row then
+                row = CreateRow(panel.content)
+                if onClickAction then
+                    row.btn:SetScript("OnClick", function(button, mouseButton, down)
+                        if mouseButton == "LeftButton" then
+                            onClickAction(button:GetParent().data)
+                            RefreshBuildRows()
+                        end
+                    end)
+                end
+
+                row.btn.settings = {
+                    title = settings.tooltipTitle,
+                    text = settings.tooltipText
+                }
+
+                panel.rows[index] = row
+            end
+            row.data = item
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 2,
+                -((index - 1) * ROW_HEIGHT))
+            row:SetWidth(math.max(1, panel.content:GetWidth() - 4))
+            local texture = items[index].texture
+            row.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+            row.text:SetText(tostring(items[index].qty) .. "x " .. items[index].name)
+            row.text:SetTextColor(1, 0.82, 0)
+
+            row:Show()
+        end
+
+        for index = #items + 1, #panel.rows do
+            panel.rows[index]:Hide()
+        end
+    end
+
+    if not CC.callbacks then
+        CC.callbacks = {}
+    end
+    if not CC.callbacks[settings.event] then
+        CC.callbacks[settings.event] = CreateFromMixins(CallbackRegistryMixin)
+        CC.callbacks[settings.event]:OnLoad()
+        CC.callbacks[settings.event]:SetUndefinedEventsAllowed(true)
+
+        CC.callbacks[settings.event]:RegisterCallback(settings.event, function(ownerID, newState)
+            if newState == "ADDED" then
+                RefreshBuildRows()
+                print(newState)
+            elseif newState == "REMOVED" then
+                RefreshBuildRows()
+                print(newState)
+            end
+        end)
+    end
+
+    RefreshBuildRows()
+
+    return panel
 end
 
 function CC:Window(name, size)

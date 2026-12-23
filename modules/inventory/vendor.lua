@@ -308,6 +308,27 @@ end)
 
 local function Initialize()
     CC.db.profile.vendor = CC.db.profile.vendor or {}
+    CC.Frames.vendorFrame = CC:PortraitScrollFrame(
+        MerchantFrame,
+        {
+            title = L["Vendor"],
+            tooltipTitle = L["Vendor"],
+            tooltipText = {
+                " ",
+                L["Delete Vendor allocations for:"]
+            },
+            empty = L["Your vendor queue is empty"],
+            event = "CALCORE_ALLOCATION_UPDATE"
+        },
+        function()
+            return INV:GetAllocationsForType("VENDOR")
+        end,
+        function(item)
+            INV:ConsumeAllocation(item.itemID, "VENDOR", item.qty)
+        end,
+        function()
+            VendorItems()
+        end)
 end
 
 function VEND:OnEnable() Initialize() end
