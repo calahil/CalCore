@@ -5,10 +5,7 @@ local INV = CC:GetModule("inventory")
 
 local VEND = INV:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
-INV:RegisterModule(MODNAME)
-
--- 1. Define the button mixin
-CalCoreVendorButtonMixin = {}
+INV:RegisterModule(MODNAME) 
 
 CC:ConfigBuilder(PROPER, nil, INV:GetName())
 
@@ -31,8 +28,6 @@ local function StopRun(message)
     if message then
         print(message)
     end
-
-    UpdateButtonState()
 end
 
 local function CompletePendingSale(sale)
@@ -50,7 +45,6 @@ local function CompletePendingSale(sale)
         activeRun.index = activeRun.index + 1
     end
 
-    UpdateButtonState()
     ProcessNextSale()
 end
 

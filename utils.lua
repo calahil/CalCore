@@ -225,9 +225,13 @@ function CC:BaseFrame(name, size)
     return f
 end
 
-local PANEL_WIDTH = 420
+local PANEL_WIDTH = 500
 local SLIDE_DURATION = 0.18
-local ROW_HEIGHT = 32
+local ROW_HEIGHT = 48
+local ROW_SPACING = 4
+local ROW_STEP = ROW_HEIGHT + ROW_SPACING
+local ROW_SIDE_PADDING = 4
+local ROW_TOP_PADDING = 4
 
 local function OnButtonEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -244,14 +248,22 @@ end
 local function OnButtonLeave(self) GameTooltip:Hide() end
 
 local function CreateRow(parent)
-    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,BackdropTemplate")
+
     row:SetHeight(ROW_HEIGHT)
+    row:SetBackdrop({
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 8,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+
+    row:SetBackdropBorderColor(0.42, 0.22, 0.10, 1)
     row:RegisterForClicks("LeftButtonUp")
     row:SetHighlightTexture("vas-receipt-greenbg", --"Interface\\QuestFrame\\UI-QuestTitleHighlight",
         "ADD")
 
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(24, 24)
+    row.icon:SetSize(36, 36)
     row.icon:SetPoint("LEFT", row, "LEFT", 12, 0)
 
     row.text = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -260,7 +272,7 @@ local function CreateRow(parent)
     row.text:SetJustifyH("LEFT")
 
     row.btn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.btn:SetSize(24, 24)
+    row.btn:SetSize(32, 32)
     row.btn:SetPoint("RIGHT", row, "RIGHT", -12, 0)
     row.btn:SetNormalTexture("128-RedButton-Delete")
     row.btn:SetHighlightTexture("128-RedButton-Delete-Highlight", "ADD")
@@ -353,12 +365,26 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
     SetPanelPosition(panel, panel.currentOffset)
     panel:Hide()
 
-    panel.quoteBox = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.quoteBoxBG = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    panel.quoteBoxBG:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        tile = true,
+        tileSize = 32,
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 8,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+    panel.quoteBoxBG:SetBackdropBorderColor(0.42, 0.22, 0.10, 1)
+    panel.quoteBoxBG:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -58)
+    panel.quoteBoxBG:SetWidth(PANEL_WIDTH * 0.62)
+    panel.quoteBoxBG:SetHeight(80)
+
+    panel.quoteBox = panel.quoteBoxBG:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     panel.quoteBox:SetFontHeight(12)
-    panel.quoteBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -58)
-    panel.quoteBox:SetWidth(PANEL_WIDTH * 0.54)
+    panel.quoteBox:SetPoint("TOPLEFT", panel.quoteBoxBG, "TOPLEFT", 4, -4)
+    panel.quoteBox:SetWidth(panel.quoteBoxBG:GetWidth() - 8)
     panel.quoteBox:SetJustifyH("LEFT")
-    panel.quoteBox:SetMaxLines(7)
+    panel.quoteBox:SetMaxLines(6)
     panel.quoteBox:SetWordWrap(true)
     panel.quoteBox:SetText(CC:GetRandomQuote())
 
@@ -381,8 +407,17 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
         settings.buildControls(panel, PANEL_WIDTH)
     end
 
-    panel.scroll = CreateFrame("ScrollFrame", nil, panel,
-        "UIPanelScrollFrameTemplate")
+    panel.scroll = CreateFrame(
+        "ScrollFrame",
+        nil,
+        panel,
+        "UIPanelScrollFrameTemplate,BackdropTemplate"
+    )
+    panel.scroll:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        tile = true,
+        tileSize = 32,
+    })
     panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -144)
     panel.scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 12)
     panel.content = CreateFrame("Frame", nil, panel.scroll)
@@ -398,7 +433,7 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
     panel.scroll:SetScript("OnSizeChanged", function(_, width)
         panel.content:SetWidth(math.max(1, width - 2))
         for _, row in ipairs(panel.rows) do
-            row:SetWidth(math.max(1, panel.content:GetWidth() - 2))
+            row:SetWidth(panel.content:GetWidth() - 2 * ROW_SIDE_PADDING)
         end
     end)
 
@@ -444,7 +479,10 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
         if #items == 0 then
             panel.emptyText:SetText(settings.empty)
         end
-        panel.content:SetHeight(math.max(1, #items * ROW_HEIGHT))
+        panel.content:SetHeight(math.max(1,
+            #items * ROW_HEIGHT
+            + math.max(0, #items - 1) * ROW_SPACING
+            + (#items > 0 and ROW_TOP_PADDING or 0)))
 
         for index, item in ipairs(items) do
             local row = panel.rows[index]
@@ -468,9 +506,10 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
             end
             row.data = item
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", panel.content, "TOPLEFT", 2,
-                -((index - 1) * ROW_HEIGHT))
-            row:SetWidth(math.max(1, panel.content:GetWidth() - 4))
+            row:SetPoint("TOPLEFT", panel.content, "TOPLEFT", ROW_SIDE_PADDING,
+                -(ROW_TOP_PADDING + (index - 1) * ROW_STEP))
+            row:SetWidth(math.max(1,
+                panel.content:GetWidth() - 2 * ROW_SIDE_PADDING))
             local texture = items[index].texture
             row.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
             row.text:SetText(tostring(items[index].qty) .. "x " .. items[index].name)
