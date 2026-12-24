@@ -14,12 +14,6 @@ local pendingMove
 local operation
 local ProcessNextMove
 
-local function UpdateButtonState()
-    if AUCT.button then
-        AUCT.button:UpdateState(CC.db.profile.inventory.items)
-    end
-end
-
 local function StopRun(message)
     local op = operation
 

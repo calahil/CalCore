@@ -17,12 +17,6 @@ local pendingSale
 local operation
 local ProcessNextSale
 
-local function UpdateButtonState()
-    if VEND.button then
-        VEND.button:UpdateState(CC.db.profile.inventory.items)
-    end
-end
-
 local function StopRun(message)
     local op = operation
 
@@ -238,73 +232,6 @@ local function VendorItems()
 end
 
 hooksecurefunc(C_MerchantFrame, "SellAllJunkItems", VendorItems)
-
-function CalCoreVendorButtonMixin:OnLoad()
-    self:SetSize(28, 28)
-    self:SetPoint("TOPRIGHT", MerchantFrame, "TOPRIGHT", -12, -28)
-    self.Icon = self:CreateTexture(nil, "ARTWORK")
-    self.Icon:SetAllPoints()
-    self.Icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
-
-    self:SetScript("OnClick", VendorItems)
-    self:SetScript("OnEnter", self.OnEnter)
-    self:SetScript("OnShow", self.OnShow)
-    self:SetScript("OnHide", self.OnHide)
-    self:SetScript("OnEvent", self.OnEvent)
-    self:SetScript("OnLeave", GameTooltip_Hide)
-end
-
-function CalCoreVendorButtonMixin:OnShow()
-    self:RegisterEvent("BAG_UPDATE_DELAYED")
-    self:RegisterEvent("MERCHANT_UPDATE")
-    self:UpdateState(CC.db.profile.inventory.items)
-end
-
-function CalCoreVendorButtonMixin:OnHide()
-    self:UnregisterEvent("BAG_UPDATE_DELAYED")
-    self:UnregisterEvent("MERCHANT_UPDATE")
-end
-
-function CalCoreVendorButtonMixin:OnEvent()
-    self:UpdateState(CC.db.profile.inventory.items)
-end
-
-function CalCoreVendorButtonMixin:OnEnter()
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(format(L["%s List"], PROPER), 1, 1, 1)
-    GameTooltip:AddLine(L["Sell all the items in your Vendor list."], nil, nil, nil, true)
-    GameTooltip:Show()
-end
-
-function CalCoreVendorButtonMixin:UpdateState(vendorList)
-    local isEnabled = false
-
-    for _, actions in pairs(vendorList or {}) do
-        if (tonumber(actions.VENDOR) or 0) > 0 then
-            isEnabled = true
-            break
-        end
-    end
-
-    self:SetEnabled(isEnabled)
-
-    self.Icon:SetDesaturated(not isEnabled)
-    self.Icon:SetAlpha(isEnabled and 1.0 or 0.5)
-end
-
--- 2. Instantiate and apply the mixin once MerchantFrame is ready
-local loader = CreateFrame("Frame")
-loader:RegisterEvent("PLAYER_LOGIN")
-loader:SetScript("OnEvent", function(self)
-    if MerchantFrame then
-        local btn = CreateFrame("Button", "CalCoreVendorButton", MerchantFrame, "UIPanelButtonTemplate")
-        Mixin(btn, CalCoreVendorButtonMixin)
-        VEND.button = btn
-
-        btn:OnLoad()
-    end
-    self:UnregisterEvent("PLAYER_LOGIN")
-end)
 
 local function Initialize()
     CC.db.profile.vendor = CC.db.profile.vendor or {}
