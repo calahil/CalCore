@@ -317,6 +317,9 @@ local function Initialize()
                 " ",
                 L["Delete Vendor allocations for:"]
             },
+            portrait = "SpellIcon-256x256-SellJunk",
+            buttonUp = "bags-junkcoin",
+            buttonSize = { width = 20, height = 18 },
             empty = L["Your vendor queue is empty"],
             event = "CALCORE_ALLOCATION_UPDATE"
         },

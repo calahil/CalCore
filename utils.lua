@@ -271,16 +271,15 @@ local function CreateRow(parent)
 end
 
 function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainButton)
-    if not newFrame then
-        newFrame = frame
-    end
-    if not newFrame then return false end
-    if newFrame.CalCoreBlizzFrame then return true end
+    if not frame then return end
+    if frame.CalCoreBlizzPanel then return frame.CalCoreBlizzPanel end
 
-    newFrame.CalCoreBlizzFrame = true
+    local panel
+    local RefreshBuildRows
 
-    panel = CreateFrame("Frame", nil, newFrame, "PortraitFrameTemplate")
-    --"BasicFrameTemplateWithInset")
+    panel = CreateFrame("Frame", nil, frame, "PortraitFrameTemplate")
+    frame.CalCoreBlizzPanel = panel
+
     panel:SetWidth(PANEL_WIDTH)
     panel:SetFrameStrata("DIALOG")
 
@@ -293,7 +292,7 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
     portrait:ClearAllPoints()
     portrait:SetAllPoints(container)
 
-    panel.PortraitContainer.portrait:SetAtlas("Crosshair_mail_48", true)
+    panel.PortraitContainer.portrait:SetAtlas(settings.portrait, true)
     local portrait = panel.PortraitContainer.portrait
     portrait:ClearAllPoints()
     portrait:SetSize(52, 52)
@@ -306,11 +305,18 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
 
     panel.TitleContainer.TitleText:SetText(settings.title)
 
-    local function SetPanelPosition(frame, offset)
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", newFrame, "TOPRIGHT", 0, -20)
-        frame:SetPoint("BOTTOMLEFT", newFrame, "BOTTOMRIGHT", PANEL_WIDTH, 0)
-        frame.currentOffset = offset
+    local function SetPanelPosition(f, offset)
+        f:ClearAllPoints()
+
+        if frame:GetHeight() < 400 then
+            f:SetHeight(450)
+            f:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 0, 0)
+        else
+            f:SetPoint("TOPLEFT", frame, "TOPRIGHT", offset, -20)
+            f:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", offset, 0)
+        end
+
+        f.currentOffset = offset
     end
 
     local function SetPanelOpen(open)
@@ -357,45 +363,24 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
     panel.quoteBox:SetText(CC:GetRandomQuote())
 
     panel.btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    panel.btn:SetSize(40, 30)
+    panel.btn:SetSize(70, 30)
     panel.btn:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -18, -40)
-    panel.btn:SetNormalTexture("UI-HUD-Minimap-Mail-Up")
-    panel.btn:SetPushedTexture("UI-HUD-Minimap-Mail-Down")
+    panel.btn:SetNormalTexture(settings.buttonUp)
+
+    local normal = panel.btn:GetNormalTexture()
+    normal:ClearAllPoints()
+    normal:SetSize(settings.buttonSize.width, settings.buttonSize.height)
+    normal:SetPoint("CENTER")
+
     panel.btn:SetScript("OnClick", function()
         mainButton()
         RefreshBuildRows()
     end)
 
-    --#region mail specific
-    panel.recipientLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    panel.recipientLabel:SetFontHeight(12)
-    panel.recipientLabel:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -78)
-    panel.recipientLabel:SetText("Recipient:")
-    panel.recipientLabel:SetSize(PANEL_WIDTH / 3, 24)
-    panel.recipientLabel:SetJustifyH("LEFT")
-    panel.recipientLabel:SetJustifyV("TOP")
+    if settings.buildControls then
+        settings.buildControls(panel, PANEL_WIDTH)
+    end
 
-    panel.recipientEditBox = CreateFrame(
-        "EditBox", nil, panel, "InputBoxTemplate, AutoCompleteEditBoxTemplate"
-    )
-    panel.recipientEditBox:SetSize(PANEL_WIDTH / 3, 24)
-    panel.recipientEditBox:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -90)
-    panel.recipientEditBox:SetAutoFocus(false)
-    panel.recipientEditBox:SetFontObject(ChatFontNormal)
-    panel.recipientEditBox:SetText(CC.db.profile.mail.recipient or "")
-
-    AutoCompleteEditBox_SetAutoCompleteSource(
-        panel.recipientEditBox,
-        C_AutoComplete.GetAutoCompleteResults,
-        AUTOCOMPLETE_LIST.MAIL.include,
-        AUTOCOMPLETE_LIST.MAIL.exclude
-    )
-    panel.recipientEditBox.autoCompleteContext = "mail"
-
-    panel.recipientEditBox:HookScript("OnTextChanged", function(editBox)
-        CC.db.profile.mail.recipient = strtrim(editBox:GetText() or "")
-    end)
-    --#endregion
     panel.scroll = CreateFrame("ScrollFrame", nil, panel,
         "UIPanelScrollFrameTemplate")
     panel.scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -144)
@@ -424,11 +409,11 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
             SetPanelPosition(self, -PANEL_WIDTH)
         end
     end)
-    newFrame:HookScript("OnShow", function()
+    frame:HookScript("OnShow", function()
         SetPanelOpen(true)
         RefreshBuildRows()
     end)
-    newFrame:HookScript("OnHide", function()
+    frame:HookScript("OnHide", function()
         if panel then
             panel.isOpen = false
             panel:SetScript("OnUpdate", nil)
@@ -506,17 +491,15 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
         CC.callbacks[settings.event] = CreateFromMixins(CallbackRegistryMixin)
         CC.callbacks[settings.event]:OnLoad()
         CC.callbacks[settings.event]:SetUndefinedEventsAllowed(true)
-
-        CC.callbacks[settings.event]:RegisterCallback(settings.event, function(ownerID, newState)
-            if newState == "ADDED" then
-                RefreshBuildRows()
-                print(newState)
-            elseif newState == "REMOVED" then
-                RefreshBuildRows()
-                print(newState)
-            end
-        end)
     end
+
+    CC.callbacks[settings.event]:RegisterCallback(settings.event, function(ownerID, newState)
+        if newState == "ADDED" then
+            RefreshBuildRows()
+        elseif newState == "REMOVED" then
+            RefreshBuildRows()
+        end
+    end)
 
     RefreshBuildRows()
 

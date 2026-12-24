@@ -56,6 +56,12 @@ L["Your vendor queue is empty"] = true
 
 --Inventory: Bank Module
 L["Deposit all the items in your Bank list."] = true
+L["Delete Bank allocations for:"] = true
+L["Your bank queue is empty"] = true
+
+--Inventory: Auction Module
+L["Delete Auction allocations for:"] = true
+L["Your auction queue is empty"] = true
 
 --Inventory: Mail Module
 L["Default recipient"] = true

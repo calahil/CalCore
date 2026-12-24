@@ -23,6 +23,8 @@ modules\trainer\prof_trainers.lua
 modules\inventory\inventory.lua
 modules\inventory\vendor.lua
 modules\inventory\mail.lua
+modules\inventory\bank.lua
+modules\inventory\auction.lua
 modules\farming\farming.lua
 modules\crafting\crafting.lua
 modules\talents\talent_builds.lua

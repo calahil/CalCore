@@ -7,26 +7,7 @@ local BANK = INV:NewModule(MODNAME, "AceEvent-3.0", "AceHook-3.0")
 
 INV:RegisterModule(MODNAME)
 
--- 1. Define the button mixin
-CalCoreBankButtonMixin = {}
-
 CC:ConfigBuilder(PROPER, nil, INV:GetName())
-
-StaticPopupDialogs["CALCORE_MAIL"] = {
-    text = L["Do you want to mail the\n%s items\nin your Mail Queue?"],
-    button1 = YES,
-    button2 = NO,
-    OnAccept = function(self, _, _)
-        MAIL:StartSending()
-    end,
-    OnCancel = function(self, _, reason)
-        if reason == "clicked" then return end
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    preferredIndex = 3 -- Helps prevent UI taint with Blizzard popups
-}
 
 local activeRun
 local pendingMove
@@ -91,10 +72,9 @@ local function TryPendingMove()
         return
     end
 
-    if not MerchantFrame
-        or not MerchantFrame:IsShown()
-        or MerchantFrame.selectedTab ~= 1
-    then
+    local bankPanel = CC.Frames.bankFrame
+    local bankParent = bankPanel and bankPanel.BankFrame
+    if not bankParent or not bankParent:IsShown() then
         return
     end
 
@@ -211,11 +191,11 @@ ProcessNextMove = function()
 end
 
 local function BankItems()
-    if operation
-        or not BankFrame
-        or not BankFrame:IsShown()
-        or BankFrame.selectedTab ~= 1
-    then
+    local bankPanel = CC.Frames.bankFrame
+    local bankParent = bankPanel and bankPanel.BankFrame
+
+    if operation or not bankParent or not bankParent:IsShown() then
+        print("Uh Oh")
         return
     end
 
@@ -243,7 +223,7 @@ local function BankItems()
     local op, reason = INV:BeginOperation(BANK)
     if not op then
         print(L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."],
-        PROPER)
+            PROPER)
         return
     end
 
@@ -256,78 +236,68 @@ local function BankItems()
     ProcessNextMove()
 end
 
-function CalCoreBankButtonMixin:OnLoad()
-    self:SetSize(28, 28)
-    self:SetPoint("TOPRIGHT", BankFrame, "TOPRIGHT", -12, -28)
-    self.Icon = self:CreateTexture(nil, "ARTWORK")
-    self.Icon:SetAllPoints()
-    self.Icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
-
-    self:SetScript("OnClick", BankItems)
-    self:SetScript("OnEnter", self.OnEnter)
-    self:SetScript("OnShow", self.OnShow)
-    self:SetScript("OnHide", self.OnHide)
-    self:SetScript("OnEvent", self.OnEvent)
-    self:SetScript("OnLeave", GameTooltip_Hide)
-end
-
-function CalCoreBankButtonMixin:OnShow()
-    self:RegisterEvent("BAG_UPDATE_DELAYED")
-    self:RegisterEvent("BANKFRAME_OPENED")
-    self:UpdateState(CC.db.profile.inventory.items)
-end
-
-function CalCoreBankButtonMixin:OnHide()
-    self:UnregisterEvent("BAG_UPDATE_DELAYED")
-    self:UnregisterEvent("BANKFRAME_OPENED")
-end
-
-function CalCoreBankButtonMixin:OnEvent()
-    self:UpdateState(CC.db.profile.inventory.items)
-end
-
-function CalCoreBankButtonMixin:OnEnter()
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(format(L["%s List"], PROPER), 1, 1, 1)
-    GameTooltip:AddLine(L["Deposit all the items in your Bank list."], nil, nil, nil, true)
-    GameTooltip:Show()
-end
-
-function CalCoreBankButtonMixin:UpdateState(bankList)
-    local isEnabled = false
-
-    for _, actions in pairs(bankList or {}) do
-        if (tonumber(actions.BANK) or 0) > 0 then
-            isEnabled = true
-            break
-        end
-    end
-
-    self:SetEnabled(isEnabled)
-
-    self.Icon:SetDesaturated(not isEnabled)
-    self.Icon:SetAlpha(isEnabled and 1.0 or 0.5)
-end
-
--- 2. Instantiate and apply the mixin once MerchantFrame is ready
-local loader = CreateFrame("Frame")
-loader:RegisterEvent("PLAYER_LOGIN")
-loader:SetScript("OnEvent", function(self)
-    if BankFrame then
-        local btn = CreateFrame("Button", "CalCoreBankButton", BankFrame, "UIPanelButtonTemplate")
-        Mixin(btn, CalCoreBankButtonMixin)
-        BANK.button = btn
-
-        btn:OnLoad()
-    end
-    self:UnregisterEvent("PLAYER_LOGIN")
-end)
-
 local function Initialize()
     CC.db.profile.bank = CC.db.profile.bank or {}
+
+    local frame
+
+    if _G["Baganator"] then
+        frame = Baganator_CategoryViewBankViewFrameblizzard or Baganator_SingleViewBankViewFrameblizzard
+    elseif _G["Bagnon"] then
+        print("Here")
+        frame = BagnonBank1
+    else
+        frame = BankFrame
+    end
+
+    CC.Frames.bankFrame = CC:PortraitScrollFrame(
+        frame,
+        {
+            title = L["Bank"],
+            tooltipTitle = L["Bank"],
+            tooltipText = {
+                " ",
+                L["Delete Bank allocations for:"]
+            },
+            portrait = "Crosshair_mail_48",
+            buttonUp = "plunderstorm-icon-plunderCoins-big",
+            buttonSize = { width = 32, height = 32 },
+            empty = L["Your bank queue is empty"],
+            event = "CALCORE_ALLOCATION_UPDATE"
+        },
+        function()
+            return INV:GetAllocationsForType("BANK")
+        end,
+        function(item)
+            INV:ConsumeAllocation(item.itemID, "BANK", item.qty)
+        end,
+        function()
+            BankItems()
+        end)
+
+    if CC.Frames.bankFrame then
+        if not CC.Frames.bankFrame:IsShown() then
+            CC.Frames.bankFrame:Show()
+        end
+        CC.Frames.bankFrame.Initialized = true
+        CC.Frames.bankFrame.BankFrame = frame
+    end
 end
 
-function BANK:OnEnable() Initialize() end
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("BANKFRAME_OPENED")
+loader:SetScript("OnEvent", function(self)
+    if not CC.Frames.bankFrame or not CC.Frames.bankFrame.Initialized then
+        C_Timer.After(5, Initialize)
+    end
+    if CC.Frames.bankFrame and CC.Frames.bankFrame.quoteBox then
+        CC.Frames.bankFrame.quoteBox:SetText(CC:GetRandomQuote())
+    end
+end)
+
+function BANK:OnEnable()
+    Initialize()
+end
 
 function BANK:OnDisable()
     if operation and operation.owner == BANK then

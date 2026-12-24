@@ -80,6 +80,8 @@ CC.DF["profile"] = {
     tasks = {},
     vendor = { enable = true },
     mail = { enable = true },
+    bank = { enable = true },
+    auction = { enable = true },
     inventory = {
         enable = true,
         items = {}

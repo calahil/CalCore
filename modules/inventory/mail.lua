@@ -388,8 +388,41 @@ function MAIL:OnEnable()
                 " ",
                 L["Delete Mail allocations for:"]
             },
+            portrait = "Crosshair_mail_48",
+            buttonUp = "UI-HUD-Minimap-Mail-Up",
+            buttonSize = { width = 20, height = 15 },
             empty = L["Your mail queue is empty"],
-            event = "CALCORE_ALLOCATION_UPDATE"
+            event = "CALCORE_ALLOCATION_UPDATE",
+            buildControls = function(panel, width)
+                panel.recipientLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                panel.recipientLabel:SetFontHeight(12)
+                panel.recipientLabel:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -78)
+                panel.recipientLabel:SetText("Recipient:")
+                panel.recipientLabel:SetSize(width / 3, 24)
+                panel.recipientLabel:SetJustifyH("LEFT")
+                panel.recipientLabel:SetJustifyV("TOP")
+
+                panel.recipientEditBox = CreateFrame(
+                    "EditBox", nil, panel, "InputBoxTemplate, AutoCompleteEditBoxTemplate"
+                )
+                panel.recipientEditBox:SetSize(width / 3, 24)
+                panel.recipientEditBox:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -90)
+                panel.recipientEditBox:SetAutoFocus(false)
+                panel.recipientEditBox:SetFontObject(ChatFontNormal)
+                panel.recipientEditBox:SetText(CC.db.profile.mail.recipient or "")
+
+                AutoCompleteEditBox_SetAutoCompleteSource(
+                    panel.recipientEditBox,
+                    C_AutoComplete.GetAutoCompleteResults,
+                    AUTOCOMPLETE_LIST.MAIL.include,
+                    AUTOCOMPLETE_LIST.MAIL.exclude
+                )
+                panel.recipientEditBox.autoCompleteContext = "mail"
+
+                panel.recipientEditBox:HookScript("OnTextChanged", function(editBox)
+                    CC.db.profile.mail.recipient = strtrim(editBox:GetText() or "")
+                end)
+            end
         },
         function()
             return INV:GetAllocationsForType("MAIL")
@@ -406,18 +439,13 @@ function MAIL:OnDisable()
     if self.operation then
         self:Abort(L["|cffffcc00[CalCore]|r Mail module disabled; unconfirmed allocation was kept."])
     end
-    if panel then
-        panel.isOpen = false
-        panel:SetScript("OnUpdate", nil)
-        panel:Hide()
-        SetPanelPosition(panel, PANEL_WIDTH)
+    if CC.Frames.mailFrame then
+        CC.Frames.mailFrame.isOpen = false
+        CC.Frames.mailFrame:SetScript("OnUpdate", nil)
+        CC.Frames.mailFrame:Hide()
     end
 end
 
 function MAIL:OnMailShow()
-    --local counts = INV:GetAllocationCounts()
-    --if counts.MAIL > 0 then
-    --    StaticPopup_Show("CALCORE_MAIL", tostring(counts.MAIL))
-    --end
     CC.Frames.mailFrame.quoteBox:SetText(CC:GetRandomQuote())
 end
