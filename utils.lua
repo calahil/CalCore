@@ -312,7 +312,7 @@ function CC:PortraitScrollFrame(frame, settings, getData, onClickAction, mainBut
             f:SetHeight(450)
             f:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 0, 0)
         else
-            f:SetPoint("TOPLEFT", frame, "TOPRIGHT", offset, -20)
+            f:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -20)
             f:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", offset, 0)
         end
 

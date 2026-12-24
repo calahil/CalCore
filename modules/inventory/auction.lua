@@ -28,8 +28,6 @@ local function StopRun(message)
     if message then
         print(message)
     end
-
-    UpdateButtonState()
 end
 
 local function CompletePendingMove(move)
@@ -47,7 +45,6 @@ local function CompletePendingMove(move)
         activeRun.index = activeRun.index + 1
     end
 
-    UpdateButtonState()
     ProcessNextMove()
 end
 
@@ -253,7 +250,7 @@ local function Initialize()
             return INV:GetAllocationsForType("AUCTION")
         end,
         function(item)
-            INV:ConsumeAllocation(item.itemID, "AUCTIOn", item.qty)
+            INV:ConsumeAllocation(item.itemID, "AUCTION", item.qty)
         end,
         function()
             AuctionItems()
