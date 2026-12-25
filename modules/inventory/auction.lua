@@ -10,15 +10,17 @@ INV:RegisterModule(MODNAME)
 CC:ConfigBuilder(PROPER, nil, INV:GetName())
 
 local activeRun
-local pendingMove
+local pendingSale
 local operation
-local ProcessNextMove
+local ProcessNextSale
+
+local searchItem
 
 local function StopRun(message)
     local op = operation
 
     activeRun = nil
-    pendingMove = nil
+    pendingSale = nil
     operation = nil
 
     if op then
@@ -30,75 +32,97 @@ local function StopRun(message)
     end
 end
 
-local function CompletePendingMove(move)
-    if pendingMove ~= move or not INV:IsCurrentOperation(operation) then
+local function CompletePendingSale(sale)
+    if pendingSale ~= sale or not INV:IsCurrentOperation(operation) then
         return
     end
 
     INV:ClearOperationTimeout(operation)
-    pendingMove = nil
+    pendingSale = nil
 
-    INV:ConsumeAllocation(move.itemID, "BANK", move.amount)
-    move.entry.remaining = math.max(0, move.entry.remaining - move.amount)
+    INV:ConsumeAllocation(sale.itemID, "AUCTION", sale.amount)
+    sale.entry.remaining = math.max(0, sale.entry.remaining - sale.amount)
 
-    if move.entry.remaining == 0 then
+    if sale.entry.remaining == 0 then
         activeRun.index = activeRun.index + 1
     end
 
-    ProcessNextMove()
+    ProcessNextSale()
 end
 
-local function TryPendingMove()
-    local move = pendingMove
-    if not move or not INV:IsCurrentOperation(operation) then
+local function TryPendingSale()
+    local sale = pendingSale
+    if not sale or not INV:IsCurrentOperation(operation) then
         return
     end
 
-    local currentCount = INV:GetItemCountInBags(move.itemID)
+    local currentCount = INV:GetItemCountInBags(sale.itemID)
 
-    if move.phase == "awaiting-confirmation" then
-        if currentCount <= move.countBeforeUse - move.amount then
-            CompletePendingMove(move)
+    if sale.phase == "awaiting-confirmation" then
+        if currentCount <= sale.countBeforeUse - sale.amount then
+            CompletePendingSale(sale)
         end
         return
     end
 
-    local auctionPanel = CC.Frames.auctionFrame
-    if not auctionPanel or not AuctionHouseFrame:IsShown() then
+    if not AuctionHouseFrame
+        or not AuctionHouseFrame:IsShown()
+    then
         return
     end
 
-    local info = C_Container.GetContainerItemInfo(move.bag, move.slot)
+    local info = C_Container.GetContainerItemInfo(sale.bag, sale.slot)
     if not info
-        or info.itemID ~= move.itemID
-        or info.stackCount ~= move.amount
+        or info.itemID ~= sale.itemID
+        or info.stackCount ~= sale.amount
         or info.isLocked
     then
         return
     end
 
-    move.countBeforeUse = currentCount
-    move.phase = "awaiting-confirmation"
+    sale.countBeforeUse = currentCount
+    sale.phase = "awaiting-confirmation"
     INV:ArmOperationTimeout(operation, 15, function()
-        if pendingMove == move then
+        if pendingSale == sale then
             StopRun(format(
-                L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."],
-                PROPER,
-                move.itemID
+                L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."], PROPER, sale.itemID
             ))
         end
     end)
-    C_Container.UseContainerItem(move.bag, move.slot)
+    
+    local salePrice
+
+    if Auctionator and Auctionator.API and Auctionator.API.v1 then
+        salePrice = Auctionator.API.v1.GetAuctionPriceByItemID(CC.addonName, sale.itemID)
+        print("Price:", salePrice)
+        C_AuctionHouse.PostItem(
+            ItemLocation:CreateFromBagAndSlot(sale.bag, sale.slot),
+            1,
+            sale.amount,
+            nil,
+            salePrice)
+    else
+        local itemKey = C_AuctionHouse.MakeItemKey(sale.itemID)
+        searchItem = sale.itemID
+        local sorts = {
+            {
+                sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false
+            }
+        }
+        C_AuctionHouse.SendSearchQuery(itemKey, sorts, false)
+    end
+
+    --C_Container.UseContainerItem(sale.bag, sale.slot)
 end
 
-local moveWatcher = CreateFrame("Frame")
-moveWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
-moveWatcher:RegisterEvent("ITEM_LOCK_CHANGED")
-moveWatcher:SetScript("OnEvent", TryPendingMove)
+local saleWatcher = CreateFrame("Frame")
+saleWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+saleWatcher:RegisterEvent("ITEM_LOCK_CHANGED")
+saleWatcher:SetScript("OnEvent", TryPendingSale)
 
-local function BeginMove(entry, bagID, slot, info)
+local function BeginSale(entry, bagID, slot, info)
     local amount = math.min(info.stackCount, entry.remaining)
-    local move = {
+    local sale = {
         entry = entry,
         itemID = entry.itemID,
         amount = amount,
@@ -107,57 +131,57 @@ local function BeginMove(entry, bagID, slot, info)
         phase = "waiting-for-item",
     }
 
-    pendingMove = move
+    pendingSale = sale
     INV:ArmOperationTimeout(operation, 15, function()
-        if pendingMove == move then
+        if pendingSale == sale then
             StopRun(format(
                 L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."],
                 PROPER,
-                move.itemID
+                sale.itemID
             ))
         end
     end)
 
     if amount == info.stackCount then
-        TryPendingMove()
+        TryPendingSale()
         return
     end
 
     local emptyBag, emptySlot = INV:FindEmptyBagSlot()
     if not emptyBag then
-        StopRun(L["|cffff0000[CalCore]|r [%s] Operation needs an empty bag slot to split the stack."], PROPER)
+        StopRun(format(L["|cffff0000[CalCore]|r [%s] Operation needs an empty bag slot to split the stack."], PROPER))
         return
     end
 
-    move.bag = emptyBag
-    move.slot = emptySlot
+    sale.bag = emptyBag
+    sale.slot = emptySlot
 
     C_Container.SplitContainerItem(bagID, slot, amount)
     if not GetCursorInfo() then
-        StopRun(format(L["|cffff0000[CalCore]|r [%s] Could not split item %d."],
-            PROPER,
-            move.itemID))
+        StopRun(format("|cffff0000[CalCore]|r [%s] Could not split item %d.",
+                PROPER,
+                sale.itemID))
         return
     end
 
     C_Container.PickupContainerItem(emptyBag, emptySlot)
     if GetCursorInfo() then
         C_Container.PickupContainerItem(bagID, slot)
-        StopRun(format(L["|cffff0000[CalCore]|r [%s] Could not stage item %d for move."],
-            PROPER,
-            move.itemID))
+        StopRun(format("|cffff0000[CalCore]|r [%s] Could not stage item %d.",
+                PROPER,
+                sale.itemID))
     end
 end
 
-ProcessNextMove = function()
-    if pendingMove or not activeRun or not INV:IsCurrentOperation(operation) then
+ProcessNextSale = function()
+    if pendingSale or not activeRun or not INV:IsCurrentOperation(operation) then
         return
     end
 
     while activeRun do
         local entry = activeRun.entries[activeRun.index]
         if not entry then
-            StopRun(L["|cff00ff00[CalCore]|r [%s] Queue complete."])
+            StopRun(format(L["|cff00ff00[CalCore]|r [%s] Queue complete."], PROPER))
             return
         end
 
@@ -167,13 +191,13 @@ ProcessNextMove = function()
             local bagID, slot, info = INV:FindItemStack(entry.itemID)
             if not bagID then
                 print(format(
-                    L["|cffff0000[CalCore]|r [%s] No unlocked stack found for item %d; allocation kept."],
+                    "|cffff0000[CalCore]|r [%s] No unlocked stack found for item %d; allocation kept.",
                     PROPER,
                     entry.itemID
                 ))
                 activeRun.index = activeRun.index + 1
             else
-                BeginMove(entry, bagID, slot, info)
+                BeginSale(entry, bagID, slot, info)
                 return
             end
         end
@@ -181,11 +205,10 @@ ProcessNextMove = function()
 end
 
 local function AuctionItems()
-    local bankPanel = CC.Frames.bankFrame
-    local bankParent = bankPanel and bankPanel.BankFrame
-
-    if operation or not bankParent or not bankParent:IsShown() then
-        print("Uh Oh")
+    if operation
+        or not AuctionHouseFrame
+        or not AuctionHouseFrame:IsShown()
+    then
         return
     end
 
@@ -203,17 +226,16 @@ local function AuctionItems()
     end
 
     table.sort(entries, function(a, b)
-        return a.itemID < b.itemID
+        return a.itemID < b.itemID  
     end)
 
     if #entries == 0 then
         return
     end
 
-    local op, reason = INV:BeginOperation(BANK)
+    local op, reason = INV:BeginOperation(AUCT)
     if not op then
-        print(L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."],
-            PROPER)
+        print(format(L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."], PROPER))
         return
     end
 
@@ -223,11 +245,15 @@ local function AuctionItems()
         index = 1,
     }
 
-    ProcessNextMove()
+    ProcessNextSale()
 end
 
 local function Initialize()
     CC.db.profile.auction = CC.db.profile.auction or {}
+
+    if _G["Auctionator"] then
+        AuctionatorLoaded = true
+    end
 
     local frame = AuctionHouseFrame
 
@@ -260,10 +286,32 @@ local function Initialize()
         if not CC.Frames.auctionFrame:IsShown() then
             CC.Frames.auctionFrame:Show()
         end
+        CC.Frames.auctionFrame:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
+        CC.Frames.auctionFrame:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
         CC.Frames.auctionFrame.Initialized = true
+        CC.Frames.auctionFrame:SetScript("OnEvent", function(self, event, ...)
+            if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+                local itemID = ...
+                if itemID == searchItem and C_AuctionHouse.GetNumCommoditySearchResults(itemID) > 0 then
+                    local info = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
+                    if info then
+                        print("Lowest Commodity Price:", GetMoneyString(info.unitPrice))
+                    end
+                end
+            elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
+                local itemKey = ...
+                if itemKey.itemID == searchItem and C_AuctionHouse.GetNumItemSearchResults(itemKey) > 0 then
+                    local info = C_AuctionHouse.GetItemSearchResultInfo(itemKey, 1)
+                    if info then
+                        local price = info.buyoutAmount or info.minBid
+                        print("Lowest Item Price:", GetMoneyString(price))
+                    end
+                end
+            end
+        end)
     end
 end
- 
+
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("AUCTION_HOUSE_SHOW")
 loader:SetScript("OnEvent", function(self)
