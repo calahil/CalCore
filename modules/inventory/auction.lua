@@ -9,244 +9,369 @@ INV:RegisterModule(MODNAME)
 
 CC:ConfigBuilder(PROPER, nil, INV:GetName())
 
-local activeRun
-local pendingSale
-local operation
-local ProcessNextSale
+local postList = {
+    commodity = {},
+    item = {},
+    vendor = {},
+}
 
-local searchItem
+local postQueue = {}
+local postIndex = 1
+local pendingConfirmation
 
-local function StopRun(message)
-    local op = operation
+local scanQueue = {}
+local scanIndex = 0
+local pendingSearch
+local scanComplete = false
+local pendingPosts = {}
 
-    activeRun = nil
-    pendingSale = nil
-    operation = nil
+local SearchNextAllocation
 
-    if op then
-        INV:EndOperation(op)
-    end
-
-    if message then
-        print(message)
-    end
+local function CountAuctionPosts()
+    return #postList.commodity + #postList.item
 end
 
-local function CompletePendingSale(sale)
-    if pendingSale ~= sale or not INV:IsCurrentOperation(operation) then
-        return
-    end
+local function BuildPostQueue()
+    wipe(postQueue)
+    postIndex = 1
 
-    INV:ClearOperationTimeout(operation)
-    pendingSale = nil
-
-    INV:ConsumeAllocation(sale.itemID, "AUCTION", sale.amount)
-    sale.entry.remaining = math.max(0, sale.entry.remaining - sale.amount)
-
-    if sale.entry.remaining == 0 then
-        activeRun.index = activeRun.index + 1
-    end
-
-    ProcessNextSale()
-end
-
-local function TryPendingSale()
-    local sale = pendingSale
-    if not sale or not INV:IsCurrentOperation(operation) then
-        return
-    end
-
-    local currentCount = INV:GetItemCountInBags(sale.itemID)
-
-    if sale.phase == "awaiting-confirmation" then
-        if currentCount <= sale.countBeforeUse - sale.amount then
-            CompletePendingSale(sale)
-        end
-        return
-    end
-
-    if not AuctionHouseFrame
-        or not AuctionHouseFrame:IsShown()
-    then
-        return
-    end
-
-    local info = C_Container.GetContainerItemInfo(sale.bag, sale.slot)
-    if not info
-        or info.itemID ~= sale.itemID
-        or info.stackCount ~= sale.amount
-        or info.isLocked
-    then
-        return
-    end
-
-    sale.countBeforeUse = currentCount
-    sale.phase = "awaiting-confirmation"
-    INV:ArmOperationTimeout(operation, 15, function()
-        if pendingSale == sale then
-            StopRun(format(
-                L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."], PROPER, sale.itemID
-            ))
-        end
-    end)
-    
-    local salePrice
-
-    if Auctionator and Auctionator.API and Auctionator.API.v1 then
-        salePrice = Auctionator.API.v1.GetAuctionPriceByItemID(CC.addonName, sale.itemID)
-        print("Price:", salePrice)
-        C_AuctionHouse.PostItem(
-            ItemLocation:CreateFromBagAndSlot(sale.bag, sale.slot),
-            1,
-            sale.amount,
-            nil,
-            salePrice)
-    else
-        local itemKey = C_AuctionHouse.MakeItemKey(sale.itemID)
-        searchItem = sale.itemID
-        local sorts = {
-            {
-                sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false
-            }
+    for _, post in ipairs(postList.commodity) do
+        postQueue[#postQueue + 1] = {
+            itemID = post.itemID,
+            remaining = post.amount,
+            price = post.price,
+            kind = "commodity",
         }
-        C_AuctionHouse.SendSearchQuery(itemKey, sorts, false)
     end
 
-    --C_Container.UseContainerItem(sale.bag, sale.slot)
+    for _, post in ipairs(postList.item) do
+        postQueue[#postQueue + 1] = {
+            itemID = post.itemID,
+            remaining = post.amount,
+            price = post.price,
+            kind = "item",
+        }
+    end
 end
 
-local saleWatcher = CreateFrame("Frame")
-saleWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
-saleWatcher:RegisterEvent("ITEM_LOCK_CHANGED")
-saleWatcher:SetScript("OnEvent", TryPendingSale)
+local function UpdatePostButton()
+    local panel = CC.Frames.auctionFrame
+    if not panel then
+        return
+    end
 
-local function BeginSale(entry, bagID, slot, info)
-    local amount = math.min(info.stackCount, entry.remaining)
-    local sale = {
-        entry = entry,
-        itemID = entry.itemID,
-        amount = amount,
-        bag = bagID,
-        slot = slot,
-        phase = "waiting-for-item",
+    panel.btn:SetEnabled(
+        scanComplete
+        and (pendingConfirmation ~= nil or postQueue[postIndex] ~= nil)
+    )
+end
+
+local function FinishPriceSearch(entry, listName, price)
+    if not entry or pendingSearch ~= entry then
+        return
+    end
+
+    if price and price > 0 then
+        local sellPrice = select(11, C_Item.GetItemInfo(entry.itemID))
+
+        local list = postList[listName]
+        if sellPrice and sellPrice > price then
+            list = postList.vendor
+        end
+
+        list[#list + 1] = {
+            itemID = entry.itemID,
+            amount = entry.amount,
+            price = price
+        }
+    end
+
+    pendingSearch = nil
+    scanIndex = scanIndex + 1
+    SearchNextAllocation()
+end
+
+SearchNextAllocation = function()
+    local entry = scanQueue[scanIndex]
+    if not entry then
+    BuildPostQueue()
+    scanComplete = true
+    UpdatePostButton()
+    return
+    end
+
+    pendingSearch = entry
+
+    local sorts = {
+        {
+            sortOrder = Enum.AuctionHouseSortOrder.Price,
+            reverseSort = false,
+        },
     }
-
-    pendingSale = sale
-    INV:ArmOperationTimeout(operation, 15, function()
-        if pendingSale == sale then
-            StopRun(format(
-                L["|cffff0000[CalCore]|r [%s] Operation timed out for item %d; allocation was kept."],
-                PROPER,
-                sale.itemID
-            ))
-        end
-    end)
-
-    if amount == info.stackCount then
-        TryPendingSale()
-        return
-    end
-
-    local emptyBag, emptySlot = INV:FindEmptyBagSlot()
-    if not emptyBag then
-        StopRun(format(L["|cffff0000[CalCore]|r [%s] Operation needs an empty bag slot to split the stack."], PROPER))
-        return
-    end
-
-    sale.bag = emptyBag
-    sale.slot = emptySlot
-
-    C_Container.SplitContainerItem(bagID, slot, amount)
-    if not GetCursorInfo() then
-        StopRun(format("|cffff0000[CalCore]|r [%s] Could not split item %d.",
-                PROPER,
-                sale.itemID))
-        return
-    end
-
-    C_Container.PickupContainerItem(emptyBag, emptySlot)
-    if GetCursorInfo() then
-        C_Container.PickupContainerItem(bagID, slot)
-        StopRun(format("|cffff0000[CalCore]|r [%s] Could not stage item %d.",
-                PROPER,
-                sale.itemID))
-    end
+    print("Sending query")
+    C_AuctionHouse.SendSearchQuery(
+        C_AuctionHouse.MakeItemKey(entry.itemID),
+        sorts,
+        false
+    )
 end
 
-ProcessNextSale = function()
-    if pendingSale or not activeRun or not INV:IsCurrentOperation(operation) then
+local function StartPriceScan()
+    local panel = CC.Frames.auctionFrame
+    if not panel or not AuctionHouseFrame or not AuctionHouseFrame:IsShown() then
+        print("AH not visible")
         return
     end
 
-    while activeRun do
-        local entry = activeRun.entries[activeRun.index]
-        if not entry then
-            StopRun(format(L["|cff00ff00[CalCore]|r [%s] Queue complete."], PROPER))
-            return
-        end
+    panel.btn:Disable()
+    scanComplete = false
+    pendingSearch = nil
+    scanQueue = {}
+    scanIndex = 1
 
-        if entry.remaining <= 0 then
-            activeRun.index = activeRun.index + 1
-        else
-            local bagID, slot, info = INV:FindItemStack(entry.itemID)
-            if not bagID then
-                print(format(
-                    "|cffff0000[CalCore]|r [%s] No unlocked stack found for item %d; allocation kept.",
-                    PROPER,
-                    entry.itemID
-                ))
-                activeRun.index = activeRun.index + 1
-            else
-                BeginSale(entry, bagID, slot, info)
-                return
-            end
-        end
-    end
-end
+    wipe(postList.commodity)
+    wipe(postList.vendor)
+    wipe(postList.item)
 
-local function AuctionItems()
-    if operation
-        or not AuctionHouseFrame
-        or not AuctionHouseFrame:IsShown()
-    then
-        return
-    end
-
-    local entries = {}
-    for key, actions in pairs(CC.db.profile.inventory.items or {}) do
+    for key in pairs(CC.db.profile.inventory.items or {}) do
         local itemID = tonumber(key)
         local amount = itemID and INV:GetAllocation(itemID, "AUCTION") or 0
 
         if itemID and amount > 0 then
-            entries[#entries + 1] = {
+            scanQueue[#scanQueue + 1] = {
                 itemID = itemID,
-                remaining = amount,
+                amount = amount,
             }
         end
     end
 
-    table.sort(entries, function(a, b)
-        return a.itemID < b.itemID  
+    table.sort(scanQueue, function(a, b)
+        return a.itemID < b.itemID
     end)
 
-    if #entries == 0 then
-        return
-    end
-
-    local op, reason = INV:BeginOperation(AUCT)
-    if not op then
-        print(format(L["|cffffcc00[CalCore]|r [%s] Another inventory operation is already running."], PROPER))
-        return
-    end
-
-    operation = op
-    activeRun = {
-        entries = entries,
-        index = 1,
-    }
-
-    ProcessNextSale()
+    SearchNextAllocation()
 end
+
+local function HandleAuctionSearchResult(self, event, ...)
+    local entry = pendingSearch
+    if not entry then
+        return
+    end
+    print("events:", event)
+    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+        local itemID = ...
+        if itemID ~= entry.itemID then
+            return
+        end
+
+        local info
+        if C_AuctionHouse.GetNumCommoditySearchResults(itemID) > 0 then
+            info = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
+        end
+
+        FinishPriceSearch(entry, "commodity", info and info.unitPrice)
+        return
+    end
+
+    if event == "ITEM_SEARCH_RESULTS_UPDATED" then
+        local itemKey = ...
+        if not itemKey or itemKey.itemID ~= entry.itemID then
+            return
+        end
+
+        local info
+        if C_AuctionHouse.GetNumItemSearchResults(itemKey) > 0 then
+            info = C_AuctionHouse.GetNumItemSearchInfo(itemKey, 1)
+        end
+
+        local unitPrice
+        if info and info.buyoutAmount and info.quantity and info.quantity > 0 then
+            unitPrice = math.ceil(info.buyoutAmount / info.quantity)
+        end
+
+        FinishPriceSearch(entry, "item", unitPrice)
+        return
+    end
+end
+
+local postWatcher = CreateFrame("Frame")
+postWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+postWatcher:SetScript("OnEvent", ConfirmPostedItems)
+
+local function TrackPostedItems(itemID, before, amount)
+    local pending = pendingPosts[itemID]
+
+    if not pending then
+        pending = {
+            before = before,
+            amount = 0,
+            confirmed = 0,
+        }
+        pendingPosts[itemID] = pending
+    end
+
+    pending.amount = pending.amount + amount
+
+    if pending.timer then
+        pending.timer:Cancel()
+    end
+
+    pending.timer = C_Timer.NewTimer(15, function()
+        if pendingPosts[itemID] == pending then
+            pendingPosts[itemID] = nil
+            print(format(
+                L["|cffff0000[CalCore]|r [%s] Could not confirm posting item %d; allocation was kept."],
+                PROPER,
+                itemID
+            ))
+        end
+    end)
+end
+
+local function ConfirmPostedItems()
+    for itemID, pending in pairs(pendingPosts) do
+        local observed = math.max(
+            0,
+            pending.before - INV:GetItemCountInBags(itemID)
+        )
+        local confirmed = math.min(pending.amount, observed)
+        local newlyConfirmed = confirmed - pending.confirmed
+
+        if newlyConfirmed > 0 then
+            INV:ConsumeAllocation(itemID, "AUCTION", newlyConfirmed)
+            pending.confirmed = confirmed
+        end
+
+        if pending.confirmed >= pending.amount then
+            if pending.timer then
+                pending.timer:Cancel()
+            end
+            pendingPosts[itemID] = nil
+        end
+    end
+end
+
+local function CompletePostAction(action)
+    TrackPostedItems(action.post.itemID, action.countBefore, action.quantity)
+
+    action.post.remaining = action.post.remaining - action.quantity
+    if action.post.remaining <= 0 then
+        postIndex = postIndex + 1
+    end
+
+    UpdatePostButton()
+end
+
+local function ConfirmPendingPost()
+    local action = pendingConfirmation
+    if not action then
+        return false
+    end
+
+    if action.post.kind == "commodity" then
+        C_AuctionHouse.ConfirmPostCommodity(
+            action.location,
+            1,
+            action.quantity,
+            action.post.price
+        )
+    else
+        C_AuctionHouse.ConfirmPostItem(
+            action.location,
+            1,
+            action.quantity,
+            nil,
+            action.post.price * action.quantity
+        )
+    end
+
+    pendingConfirmation = nil
+    CompletePostAction(action)
+    return true
+end
+
+local function PostPreparedAuctions()
+    if not scanComplete then
+        return
+    end
+
+    if ConfirmPendingPost() then
+        return
+    end
+
+    while postQueue[postIndex] do
+        local post = postQueue[postIndex]
+        local bagID, slot, info
+
+        for candidateBag = 0, INV:GetMaxBagID() do
+            for candidateSlot = 1, C_Container.GetContainerNumSlots(candidateBag) do
+                local candidateInfo =
+                    C_Container.GetContainerItemInfo(candidateBag, candidateSlot)
+
+                if candidateInfo
+                    and candidateInfo.itemID == post.itemID
+                    and not candidateInfo.isLocked
+                    and candidateInfo.stackCount > 0
+                then
+                    bagID, slot, info = candidateBag, candidateSlot, candidateInfo
+                    break
+                end
+            end
+
+            if bagID then
+                break
+            end
+        end
+
+        if not bagID then
+            print(format(
+                "|cffffcc00[CalCore]|r [%s] No unlocked stack found for item %d; allocation kept.",
+                PROPER,
+                post.itemID
+            ))
+            postIndex = postIndex + 1
+        else
+            local quantity = math.min(post.remaining, info.stackCount)
+            local location = ItemLocation:CreateFromBagAndSlot(bagID, slot)
+            local action = {
+                post = post,
+                quantity = quantity,
+                location = location,
+                countBefore = INV:GetItemCountInBags(post.itemID),
+            }
+
+            local needsConfirmation
+            if post.kind == "commodity" then
+                needsConfirmation = C_AuctionHouse.PostCommodity(
+                    location,
+                    1,
+                    quantity,
+                    post.price
+                )
+            else
+                needsConfirmation = C_AuctionHouse.PostItem(
+                    location,
+                    1,
+                    quantity,
+                    nil,
+                    post.price * quantity
+                )
+            end
+
+            if needsConfirmation then
+                pendingConfirmation = action
+            else
+                CompletePostAction(action)
+            end
+
+            UpdatePostButton()
+            return
+        end
+    end
+
+    UpdatePostButton()
+end
+
 
 local function Initialize()
     CC.db.profile.auction = CC.db.profile.auction or {}
@@ -279,45 +404,45 @@ local function Initialize()
             INV:ConsumeAllocation(item.itemID, "AUCTION", item.qty)
         end,
         function()
-            AuctionItems()
+            PostPreparedAuctions()
         end)
 
     if CC.Frames.auctionFrame then
         if not CC.Frames.auctionFrame:IsShown() then
             CC.Frames.auctionFrame:Show()
         end
+        CC.Frames.auctionFrame.btn:Disable()
+
+        if not CC.Frames.auctionFrame.PriceScanHooked then
+            CC.Frames.auctionFrame:HookScript("OnShow", StartPriceScan)
+            CC.Frames.auctionFrame.PriceScanHooked = true
+        end
         CC.Frames.auctionFrame:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
         CC.Frames.auctionFrame:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
         CC.Frames.auctionFrame.Initialized = true
-        CC.Frames.auctionFrame:SetScript("OnEvent", function(self, event, ...)
-            if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
-                local itemID = ...
-                if itemID == searchItem and C_AuctionHouse.GetNumCommoditySearchResults(itemID) > 0 then
-                    local info = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
-                    if info then
-                        print("Lowest Commodity Price:", GetMoneyString(info.unitPrice))
-                    end
-                end
-            elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
-                local itemKey = ...
-                if itemKey.itemID == searchItem and C_AuctionHouse.GetNumItemSearchResults(itemKey) > 0 then
-                    local info = C_AuctionHouse.GetItemSearchResultInfo(itemKey, 1)
-                    if info then
-                        local price = info.buyoutAmount or info.minBid
-                        print("Lowest Item Price:", GetMoneyString(price))
-                    end
-                end
-            end
-        end)
+        CC.Frames.auctionFrame:SetScript("OnEvent", HandleAuctionSearchResult)
     end
 end
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("AUCTION_HOUSE_SHOW")
 loader:SetScript("OnEvent", function(self)
-    if not CC.Frames.auctionFrame or not CC.Frames.auctionFrame.Initialized then
-        C_Timer.After(5, Initialize)
+    local function StartScan(startType)
+        if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+            print(format("[%s] Start Scan", startType))
+            StartPriceScan()
+        end
     end
+
+    if not CC.Frames.auctionFrame or not CC.Frames.auctionFrame.Initialized then
+        C_Timer.After(1, function()
+            Initialize()
+            StartScan("Initialized")
+        end)
+    else
+        StartScan("Loaded")
+    end
+
     if CC.Frames.auctionFrame and CC.Frames.auctionFrame.quoteBox then
         CC.Frames.auctionFrame.quoteBox:SetText(CC:GetRandomQuote())
     end

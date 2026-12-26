@@ -62,6 +62,7 @@ L["Your bank queue is empty"] = true
 --Inventory: Auction Module
 L["Delete Auction allocations for:"] = true
 L["Your auction queue is empty"] = true
+L["|cffff0000[CalCore]|r [%s] Could not confirm posting item %d; allocation was kept."] = true
 
 --Inventory: Mail Module
 L["Default recipient"] = true

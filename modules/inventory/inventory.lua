@@ -59,6 +59,7 @@ local function SetItemAllocation(itemID, itemLink, actionKey, count)
         state = INV_STATES["REMOVED"]
     else
         CC.db.profile.inventory.items[itemID][actionKey] = count
+        state = INV_STATES["ADDED"]
     end
 
     -- Clean up empty item tables
