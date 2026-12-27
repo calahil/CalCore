@@ -348,6 +348,10 @@ function INV:GetAllocation(itemID, action)
     return entry and (tonumber(entry[action]) or 0) or 0
 end
 
+function INV:SetAllocation(itemID, itemLink, actionKey, count)
+    SetItemAllocation(itemID, itemLink, actionKey, count)
+end
+
 function INV:ConsumeAllocation(itemID, action, amount)
     amount = tonumber(amount)
     if not amount or amount <= 0 then

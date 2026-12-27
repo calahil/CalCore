@@ -12,7 +12,6 @@ CC:ConfigBuilder(PROPER, nil, INV:GetName())
 local postList = {
     commodity = {},
     item = {},
-    vendor = {},
 }
 
 local postQueue = {}
@@ -23,7 +22,7 @@ local scanQueue = {}
 local scanIndex = 0
 local pendingSearch
 local scanComplete = false
-local pendingPosts = {}
+local pendingCreatedPost
 
 local SearchNextAllocation
 
@@ -62,7 +61,10 @@ local function UpdatePostButton()
 
     panel.btn:SetEnabled(
         scanComplete
-        and (pendingConfirmation ~= nil or postQueue[postIndex] ~= nil)
+        and (
+            pendingConfirmation ~= nil
+            or (not pendingCreatedPost and postQueue[postIndex] ~= nil)
+        )
     )
 end
 
@@ -76,7 +78,14 @@ local function FinishPriceSearch(entry, listName, price)
 
         local list = postList[listName]
         if sellPrice and sellPrice > price then
-            list = postList.vendor
+            local itemLink = select(2,C_Item.GetItemInfo(entry.itemID))
+            INV:SetAllocation(
+                entry.itemID,
+                itemLink,
+                "VENDOR",
+                entry.amount)
+            INV:ConsumeAllocation(entry.itemID, "AUCTION", entry.amount)
+            return
         end
 
         list[#list + 1] = {
@@ -94,10 +103,10 @@ end
 SearchNextAllocation = function()
     local entry = scanQueue[scanIndex]
     if not entry then
-    BuildPostQueue()
-    scanComplete = true
-    UpdatePostButton()
-    return
+        BuildPostQueue()
+        scanComplete = true
+        UpdatePostButton()
+        return
     end
 
     pendingSearch = entry
@@ -130,7 +139,6 @@ local function StartPriceScan()
     scanIndex = 1
 
     wipe(postList.commodity)
-    wipe(postList.vendor)
     wipe(postList.item)
 
     for key in pairs(CC.db.profile.inventory.items or {}) do
@@ -181,7 +189,7 @@ local function HandleAuctionSearchResult(self, event, ...)
 
         local info
         if C_AuctionHouse.GetNumItemSearchResults(itemKey) > 0 then
-            info = C_AuctionHouse.GetNumItemSearchInfo(itemKey, 1)
+            info = C_AuctionHouse.GetItemSearchResultInfo(itemKey, 1)
         end
 
         local unitPrice
@@ -190,69 +198,13 @@ local function HandleAuctionSearchResult(self, event, ...)
         end
 
         FinishPriceSearch(entry, "item", unitPrice)
+
         return
     end
 end
 
-local postWatcher = CreateFrame("Frame")
-postWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
-postWatcher:SetScript("OnEvent", ConfirmPostedItems)
-
-local function TrackPostedItems(itemID, before, amount)
-    local pending = pendingPosts[itemID]
-
-    if not pending then
-        pending = {
-            before = before,
-            amount = 0,
-            confirmed = 0,
-        }
-        pendingPosts[itemID] = pending
-    end
-
-    pending.amount = pending.amount + amount
-
-    if pending.timer then
-        pending.timer:Cancel()
-    end
-
-    pending.timer = C_Timer.NewTimer(15, function()
-        if pendingPosts[itemID] == pending then
-            pendingPosts[itemID] = nil
-            print(format(
-                L["|cffff0000[CalCore]|r [%s] Could not confirm posting item %d; allocation was kept."],
-                PROPER,
-                itemID
-            ))
-        end
-    end)
-end
-
-local function ConfirmPostedItems()
-    for itemID, pending in pairs(pendingPosts) do
-        local observed = math.max(
-            0,
-            pending.before - INV:GetItemCountInBags(itemID)
-        )
-        local confirmed = math.min(pending.amount, observed)
-        local newlyConfirmed = confirmed - pending.confirmed
-
-        if newlyConfirmed > 0 then
-            INV:ConsumeAllocation(itemID, "AUCTION", newlyConfirmed)
-            pending.confirmed = confirmed
-        end
-
-        if pending.confirmed >= pending.amount then
-            if pending.timer then
-                pending.timer:Cancel()
-            end
-            pendingPosts[itemID] = nil
-        end
-    end
-end
-
 local function CompletePostAction(action)
-    TrackPostedItems(action.post.itemID, action.countBefore, action.quantity)
+    INV:ConsumeAllocation(action.post.itemID, "AUCTION", action.quantity)
 
     action.post.remaining = action.post.remaining - action.quantity
     if action.post.remaining <= 0 then
@@ -262,11 +214,28 @@ local function CompletePostAction(action)
     UpdatePostButton()
 end
 
+local function OnAuctionCreated()
+    local action = pendingCreatedPost
+    if not action then
+        return
+    end
+
+    pendingCreatedPost = nil
+    CompletePostAction(action)
+end
+
+local postWatcher = CreateFrame("Frame")
+postWatcher:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
+postWatcher:SetScript("OnEvent", OnAuctionCreated)
+
 local function ConfirmPendingPost()
     local action = pendingConfirmation
     if not action then
         return false
     end
+
+    pendingConfirmation = nil
+    pendingCreatedPost = action
 
     if action.post.kind == "commodity" then
         C_AuctionHouse.ConfirmPostCommodity(
@@ -285,13 +254,12 @@ local function ConfirmPendingPost()
         )
     end
 
-    pendingConfirmation = nil
-    CompletePostAction(action)
+    UpdatePostButton()
     return true
 end
 
 local function PostPreparedAuctions()
-    if not scanComplete then
+    if not scanComplete or pendingCreatedPost then
         return
     end
 
@@ -361,7 +329,7 @@ local function PostPreparedAuctions()
             if needsConfirmation then
                 pendingConfirmation = action
             else
-                CompletePostAction(action)
+                pendingCreatedPost = action
             end
 
             UpdatePostButton()
