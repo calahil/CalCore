@@ -78,7 +78,7 @@ local function FinishPriceSearch(entry, listName, price)
 
         local list = postList[listName]
         if sellPrice and sellPrice > price then
-            local itemLink = select(2,C_Item.GetItemInfo(entry.itemID))
+            local itemLink = select(2, C_Item.GetItemInfo(entry.itemID))
             INV:SetAllocation(
                 entry.itemID,
                 itemLink,
@@ -372,7 +372,18 @@ local function Initialize()
             INV:ConsumeAllocation(item.itemID, "AUCTION", item.qty)
         end,
         function()
-            PostPreparedAuctions()
+            if Auctionator and Auctionator.API and Auctionator.API.v1 then
+                salePrice = Auctionator.API.v1.GetAuctionPriceByItemID(CC.addonName, sale.itemID)
+                print("Price:", salePrice)
+                C_AuctionHouse.PostItem(
+                    ItemLocation:CreateFromBagAndSlot(sale.bag, sale.slot),
+                    1,
+                    sale.amount,
+                    nil,
+                    salePrice)
+            else
+                PostPreparedAuctions()
+            end
         end)
 
     if CC.Frames.auctionFrame then
